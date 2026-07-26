@@ -30,7 +30,7 @@ export function FormPreview({
         </span>
       </div>
       <div className="flex-1 overflow-auto scrollbar-thin">
-        <div className="mx-auto max-w-2xl px-4 py-10">
+        <div className="mx-auto max-w-2xl px-4 py-6">
           <PublicFormRenderer
             preview
             inheritSurface={inheritSurface}

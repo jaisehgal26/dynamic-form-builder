@@ -15,31 +15,65 @@ formforge/
 
 ## Quickstart (local)
 
-### 1. Start database
+Run these from the **project root** (`dynamic-form-builder`). Use **3 separate terminals**.
 
-```bash
+### Daily start
+
+**Terminal 1 — Docker (Postgres + Redis)**
+
+```powershell
 docker compose up -d db redis
 ```
 
-### 2. Backend
+**Terminal 2 — Backend (port 8000)**
 
-```bash
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+uvicorn app.main:app --reload --port 8000
+```
+
+**Terminal 3 — Frontend (port 3000)**
+
+```powershell
+cd frontend
+npm run dev
+```
+
+### First-time setup
+
+Run once before the daily start commands above.
+
+**Docker** — same as Terminal 1 above.
+
+**Backend**
+
+```powershell
 cd backend
 python -m venv .venv
-.venv\Scripts\Activate.ps1    # Windows
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 alembic upgrade head
 python scripts/seed.py
 uvicorn app.main:app --reload --port 8000
 ```
 
-### 3. Frontend
+**Frontend**
 
-```bash
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
+
+### Local URLs
+
+| Service  | URL                    |
+| -------- | ---------------------- |
+| App      | http://localhost:3000  |
+| API      | http://localhost:8000  |
+| Postgres | localhost:5433         |
+| Redis    | localhost:6379         |
 
 Open [http://localhost:3000](http://localhost:3000). API requests proxy to `localhost:8000`.
 
@@ -68,4 +102,17 @@ cd frontend && npm run build
 cd frontend && npm run typecheck
 ```
 
-See [docs/architecture.md](docs/architecture.md) for full API and deployment details.
+## Documentation
+
+Full project documentation in [`docs/`](docs/README.md):
+
+| Doc | Description |
+|-----|-------------|
+| [Architecture](docs/architecture.md) | Overview, request flow, stack |
+| [Frontend](docs/frontend.md) | Routes, components, state |
+| [Backend](docs/backend.md) | FastAPI structure, auth, services |
+| [Database](docs/database.md) | Tables, columns, JSON shapes |
+| [API Reference](docs/api-reference.md) | All REST endpoints |
+| [Services](docs/services.md) | Postgres, Redis, Neon, Upstash, Vercel |
+| [Deployment](docs/deployment.md) | Production setup |
+| [Development](docs/development.md) | Local dev workflow |

@@ -1,37 +1,49 @@
 ---
-description: FormForge monorepo layout, migration state, and stack boundaries
+description: FormForge monorepo layout and stack boundaries
 alwaysApply: true
 ---
 
 # FormForge Monorepo
 
-Form builder SaaS. **Migrating** from Next.js Route Handlers to FastAPI + Next.js monorepo.
+Form builder SaaS. **Next.js frontend + FastAPI backend** monorepo deployed on Vercel.
 
 ## Layout
 
-| Path | Purpose | Status |
-|------|---------|--------|
-| `src/` | Next.js UI + interim APIs | **Current** |
-| `frontend/` | Next.js frontend | **Target** (split from `src/`) |
-| `backend/` | FastAPI REST API | **Target** (replaces `src/app/api/`) |
-| `docs/` | Architecture, SDLC handoffs | Active |
-| `.cursor/agents/` | SDLC pipeline agents | Active |
+| Path | Purpose |
+|------|---------|
+| `frontend/` | Next.js 15 App Router — pages, components, middleware |
+| `backend/` | FastAPI REST API — `endpoint → service → model` |
+| `api/` | Vercel Python entrypoint (`api/index.py`) |
+| `docs/` | Architecture, API, database, services docs |
+| `.cursor/` | Agents and coding rules |
 
 Read `docs/architecture.md` before structural or cross-layer changes.
+Full documentation index: `docs/README.md`.
 
 ## Stack boundaries
 
-- **New API work** → `backend/` when it exists; otherwise `src/app/api/` for fixes only
-- **UI / builder / dashboard** → `src/` (later `frontend/`)
-- **Shared types** → colocate per layer; avoid duplicating business logic in the web app
-- **DB** → `src/db/` today; moves with FastAPI migration
+- **API work** → `backend/app/api/v1/endpoints/` + `backend/app/services/`
+- **UI / builder / dashboard** → `frontend/src/`
+- **Shared types** → colocate per layer (`frontend/src/types/`, Pydantic in backend)
+- **DB** → `backend/app/models/` + `backend/alembic/`
+- **Docs** → `docs/` — update alongside code (see `.cursor/rules/documentation.mdc`)
 
 ## API domains
 
-Auth, forms CRUD, fields, schema, responses, analytics, public forms — see `docs/architecture.md` migration table and root `README.md` API Reference.
+Auth, forms CRUD, fields, schema, responses, analytics, public forms — see `docs/api-reference.md`.
 
 ## Commands
 
-- Web (now): `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck` from repo root
-- DB: `npm run db:migrate`, `npm run db:seed`
-- API tests (future): `pytest` from `backend/`
+```bash
+# Local infra
+docker compose up -d db redis
+
+# Backend
+cd backend && uvicorn app.main:app --reload --port 8000
+cd backend && alembic upgrade head
+cd backend && pytest
+
+# Frontend
+cd frontend && npm run dev
+cd frontend && npm run typecheck && npm run build
+```

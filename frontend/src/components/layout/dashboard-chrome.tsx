@@ -38,11 +38,11 @@ export function DashboardChromeProvider({
 
   return (
     <DashboardChromeContext.Provider value={value}>
-      <div className="flex min-h-screen bg-background">
+      <div className="flex h-screen overflow-hidden bg-background">
         <DashboardSidebar user={user} />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <DashboardHeader user={user} />
-          <main className="min-h-0 flex-1">{children}</main>
+          <main className="min-h-0 flex-1 overflow-hidden">{children}</main>
         </div>
       </div>
     </DashboardChromeContext.Provider>

@@ -59,7 +59,8 @@ export function AnalyticsDashboard({
   initialAnalytics,
   initialFunnel,
   initialInsights,
-}: AnalyticsDashboardProps) {
+  embedded = false,
+}: AnalyticsDashboardProps & { embedded?: boolean }) {
   const [range, setRange] = React.useState<Range>("all");
   const [analytics, setAnalytics] = React.useState(initialAnalytics);
   const [, startTransition] = React.useTransition();
@@ -91,15 +92,57 @@ export function AnalyticsDashboard({
     analytics.totalSubmissions === 0;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tightish">
-            {formTitle}
-          </h1>
-          <p className="text-sm text-muted-foreground">Form analytics</p>
+    <div
+      className={cn(
+        "mx-auto w-full max-w-6xl",
+        embedded ? "px-4 py-5 sm:px-6" : "px-4 py-6 sm:px-6 sm:py-10",
+      )}
+    >
+      {!embedded && (
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tightish">
+              {formTitle}
+            </h1>
+            <p className="text-sm text-muted-foreground">Form analytics</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={range}
+              onValueChange={(v) => {
+                setRange(v as Range);
+                void refetch(v as Range);
+              }}
+            >
+              <SelectTrigger className="h-9 w-[160px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(RANGE_LABEL) as Range[]).map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {RANGE_LABEL[r]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button asChild variant="ghost" size="sm">
+              <Link href={`/dashboard/forms/${formId}/builder`}>
+                <Pencil className="h-3.5 w-3.5" />
+                Edit
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="subtle">
+              <Link href={`/dashboard/forms/${formId}/responses`}>
+                <Inbox className="h-3.5 w-3.5" />
+                Responses
+              </Link>
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+      )}
+
+      {embedded && (
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
           <Select
             value={range}
             onValueChange={(v) => {
@@ -118,20 +161,8 @@ export function AnalyticsDashboard({
               ))}
             </SelectContent>
           </Select>
-          <Button asChild variant="ghost" size="sm">
-            <Link href={`/dashboard/forms/${formId}/builder`}>
-              <Pencil className="h-3.5 w-3.5" />
-              Edit
-            </Link>
-          </Button>
-          <Button asChild size="sm" variant="subtle">
-            <Link href={`/dashboard/forms/${formId}/responses`}>
-              <Inbox className="h-3.5 w-3.5" />
-              Responses
-            </Link>
-          </Button>
         </div>
-      </div>
+      )}
 
       <div
         className={cn(

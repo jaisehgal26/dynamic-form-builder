@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Python / FastAPI (FormForge)
 
-Applies to `backend/` when present. New endpoints belong here — not in `src/app/api/`.
+Applies to `backend/`. All API endpoints live here.
 
 ## Structure (`backend/`)
 
@@ -19,7 +19,8 @@ Applies to `backend/` when present. New endpoints belong here — not in `src/ap
 
 Keep this flow: `endpoint → service → repository`.
 
-Mirror existing Next API domains: auth, forms, fields, responses, analytics, public forms (see `docs/architecture.md`).
+Mirror API domains: auth, forms, fields, responses, analytics, public forms (see `docs/api-reference.md`).
+Update `docs/api-reference.md` and `docs/backend.md` when adding or changing endpoints.
 
 ## Simplicity
 

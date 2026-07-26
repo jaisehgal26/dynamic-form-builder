@@ -1,0 +1,57 @@
+---
+description: Keep project documentation in sync with code changes
+alwaysApply: true
+---
+
+# Documentation Maintenance
+
+FormForge docs live in `docs/`. **Update docs in the same change** as the code they describe. Do not defer documentation to a follow-up.
+
+Read `docs/README.md` for the full documentation index.
+
+## When to update docs
+
+| Code change | Update these docs |
+|-------------|-------------------|
+| New/changed API endpoint | `docs/api-reference.md`, `docs/architecture.md` (if new domain) |
+| New/changed DB table or column | `docs/database.md` + new Alembic migration |
+| New/changed ORM model | `docs/database.md` |
+| New/changed env variable | `docs/services.md`, `.env.example` |
+| New external service (email, storage, etc.) | `docs/services.md`, `docs/architecture.md` |
+| Frontend route or major component area | `docs/frontend.md` |
+| Backend service, auth, or config change | `docs/backend.md` |
+| Deployment or infra change | `docs/deployment.md`, `docs/services.md` |
+| New field type or JSON schema shape | `docs/database.md`, `docs/frontend.md` |
+| Dev workflow change | `docs/development.md`, root `README.md` |
+
+## Documentation files
+
+| File | Scope |
+|------|-------|
+| `docs/README.md` | Documentation index |
+| `docs/architecture.md` | High-level overview, request flow, stack |
+| `docs/frontend.md` | Routes, components, state, API client patterns |
+| `docs/backend.md` | FastAPI structure, auth, services, config |
+| `docs/database.md` | Tables, columns, indexes, JSON shapes, migrations |
+| `docs/api-reference.md` | All REST endpoints |
+| `docs/services.md` | Postgres, Redis, Neon, Upstash, Vercel, env vars |
+| `docs/deployment.md` | Production setup |
+| `docs/development.md` | Local dev workflow |
+
+## Rules
+
+1. **Same PR / same session** — docs changes ship with the code change, not after.
+2. **Be specific** — document actual column names, endpoint paths, env var names. No placeholders unless marked as example.
+3. **Database changes require migration + docs** — never add a column to the ORM without an Alembic migration and a `docs/database.md` update.
+4. **API changes require api-reference update** — method, path, auth requirement, request/response shape.
+5. **Do not duplicate** — cross-link between docs instead of copying large sections.
+6. **SDLC pipeline** — for large features, note doc updates in `04-implementation.md` handoff.
+
+## Checklist before finishing a task
+
+- [ ] Did I add/change an API endpoint? → `docs/api-reference.md`
+- [ ] Did I add/change a table or column? → `docs/database.md` + migration
+- [ ] Did I add/change an env var? → `docs/services.md` + `.env.example`
+- [ ] Did I add a route or major UI area? → `docs/frontend.md`
+- [ ] Did I change auth, services, or backend structure? → `docs/backend.md`
+- [ ] Did I change deployment or infrastructure? → `docs/deployment.md` + `docs/services.md`

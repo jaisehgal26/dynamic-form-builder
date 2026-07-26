@@ -19,6 +19,7 @@ Examples:
 - Docs or comment updates
 
 Keep diffs minimal. Follow `.cursor/rules/` and `docs/architecture.md`.
+Update `docs/` alongside code changes per `.cursor/rules/documentation.mdc`.
 
 ## Big work → SDLC agent pipeline
 
@@ -38,7 +39,7 @@ Trigger when any of these apply:
 1. `/requirements-agent` → `docs/handoffs/active/01-requirements.md`
 2. `/scope-analyst` → `02-scope.md`
 3. `/impact-analyst` → `03-impact.md`
-4. `/implementer` → `04-implementation.md` + code
+4. `/implementer` → `04-implementation.md` + code + `docs/` updates
 5. `/test-agent` → `05-test-report.md` + tests
 6. `/ship-agent` → `06-ship-report.md`
 

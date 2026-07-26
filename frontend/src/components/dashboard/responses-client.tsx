@@ -36,6 +36,7 @@ import {
   formatDateTime,
   formatDuration,
   truncate,
+  cn,
 } from "@/lib/utils";
 import type { FormFieldDef } from "@/types/form";
 
@@ -78,6 +79,7 @@ export function ResponsesClient({
   initialResponses,
   initialTotal,
   pageSize,
+  embedded = false,
 }: {
   formId: string;
   formTitle: string;
@@ -86,6 +88,7 @@ export function ResponsesClient({
   initialResponses: ResponseRow[];
   initialTotal: number;
   pageSize: number;
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const [responses, setResponses] = React.useState(initialResponses);
@@ -184,29 +187,59 @@ export function ResponsesClient({
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tightish">
-            {formTitle}
-          </h1>
+    <div
+      className={cn(
+        "mx-auto w-full max-w-6xl",
+        embedded ? "px-4 py-5 sm:px-6" : "px-4 py-6 sm:px-6 sm:py-10",
+      )}
+    >
+      {!embedded && (
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tightish">
+              {formTitle}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {total.toLocaleString()} response{total === 1 ? "" : "s"}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="ghost" size="sm">
+              <Link href={`/dashboard/forms/${formId}/builder`}>
+                <Pencil className="h-3.5 w-3.5" />
+                Edit form
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm">
+              <Link href={`/dashboard/forms/${formId}/analytics`}>
+                <BarChart3 className="h-3.5 w-3.5" />
+                Analytics
+              </Link>
+            </Button>
+            <Button
+              asChild
+              size="sm"
+              variant={total === 0 ? "outline" : "default"}
+            >
+              <a
+                href={`/api/forms/${formId}/responses/export`}
+                target="_blank"
+                rel="noreferrer"
+                aria-disabled={total === 0}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </a>
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {embedded && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
             {total.toLocaleString()} response{total === 1 ? "" : "s"}
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="ghost" size="sm">
-            <Link href={`/dashboard/forms/${formId}/builder`}>
-              <Pencil className="h-3.5 w-3.5" />
-              Edit form
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href={`/dashboard/forms/${formId}/analytics`}>
-              <BarChart3 className="h-3.5 w-3.5" />
-              Analytics
-            </Link>
-          </Button>
           <Button
             asChild
             size="sm"
@@ -223,7 +256,7 @@ export function ResponsesClient({
             </a>
           </Button>
         </div>
-      </div>
+      )}
 
       {/* Filters */}
       <div className="mb-4 flex flex-wrap items-center gap-2">

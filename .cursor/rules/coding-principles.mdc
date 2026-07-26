@@ -44,6 +44,6 @@ function FieldCard({ field, selected, actions }: FieldCardProps) {}
 
 ## Layer rules
 
-- **Frontend** (`src/` → `frontend/`): UI only — call APIs via `src/lib/`, no business rules in components.
-- **Backend** (`src/app/api/` → `backend/`): thin HTTP layer; logic in services / `src/lib/` until migrated.
+- **Frontend** (`frontend/src/`): UI only — call APIs via `frontend/src/lib/`, no business rules in components.
+- **Backend** (`backend/`): thin HTTP layer in endpoints; logic in services.
 - Smallest diff that solves the task. Reuse existing utilities and conventions.

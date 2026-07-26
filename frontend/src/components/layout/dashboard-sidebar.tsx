@@ -4,20 +4,32 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Archive,
+  ArchiveRestore,
   ChevronLeft,
   ChevronRight,
   FileText,
   LayoutDashboard,
   Loader2,
   LogOut,
+  MoreVertical,
   Plus,
   Search,
+  Trash2,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { ThemeSegmentedToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -194,6 +206,9 @@ function SidebarFormsList({
   activeFormId,
   collapsed,
   onNavigate,
+  onArchive,
+  onRestore,
+  onDeleteRequest,
 }: {
   forms: SidebarForm[];
   loading: boolean;
@@ -201,6 +216,9 @@ function SidebarFormsList({
   activeFormId: string | null;
   collapsed: boolean;
   onNavigate?: () => void;
+  onArchive: (form: SidebarForm) => void;
+  onRestore: (form: SidebarForm) => void;
+  onDeleteRequest: (form: SidebarForm) => void;
 }) {
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -232,42 +250,182 @@ function SidebarFormsList({
       {filtered.map((form) => {
         const active = form.id === activeFormId;
         return (
-          <li key={form.id}>
-            <Link
-              href={`/dashboard/forms/${form.id}/builder`}
-              onClick={onNavigate}
+          <li key={form.id} className="group relative">
+            <div
               className={cn(
-                "flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors",
+                "flex items-center gap-0.5 rounded-lg pr-1 transition-colors",
                 active
                   ? "bg-primary/10 ring-1 ring-primary/15"
                   : "hover:bg-background/80",
               )}
             >
-              <FileText
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  active ? "text-primary" : "text-muted-foreground/70",
-                )}
-              />
-              <span
-                className={cn(
-                  "min-w-0 flex-1 truncate text-sm font-medium",
-                  active ? "text-primary" : "text-foreground",
-                )}
+              <Link
+                href={`/dashboard/forms/${form.id}/builder`}
+                onClick={onNavigate}
+                className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2"
               >
-                {form.title}
-              </span>
-              {form.status === "draft" && (
-                <span className="shrink-0 text-[11px] text-muted-foreground/70">Draft</span>
-              )}
-              {form.status === "archived" && (
-                <span className="shrink-0 text-[11px] text-muted-foreground">Archived</span>
-              )}
-            </Link>
+                <FileText
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    active ? "text-primary" : "text-muted-foreground/70",
+                  )}
+                />
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate text-sm font-medium",
+                    active ? "text-primary" : "text-foreground",
+                  )}
+                >
+                  {form.title}
+                </span>
+                {form.status === "draft" && (
+                  <span className="shrink-0 text-[11px] text-muted-foreground/70">
+                    Draft
+                  </span>
+                )}
+                {form.status === "archived" && (
+                  <span className="shrink-0 text-[11px] text-muted-foreground">
+                    Archived
+                  </span>
+                )}
+              </Link>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={(e) => e.stopPropagation()}
+                    className={cn(
+                      "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-background hover:text-foreground",
+                      active
+                        ? "opacity-100"
+                        : "opacity-0 group-hover:opacity-100 focus:opacity-100",
+                    )}
+                    aria-label={`Actions for ${form.title}`}
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  {form.status === "archived" ? (
+                    <DropdownMenuItem
+                      className="gap-2"
+                      onClick={() => onRestore(form)}
+                    >
+                      <ArchiveRestore className="h-3.5 w-3.5" />
+                      Restore to draft
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem
+                      className="gap-2"
+                      onClick={() => onArchive(form)}
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                      Archive
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="gap-2 text-destructive focus:text-destructive"
+                    onClick={() => onDeleteRequest(form)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function DeleteFormDialog({
+  form,
+  open,
+  onOpenChange,
+  onDeleted,
+}: {
+  form: SidebarForm | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onDeleted: () => void;
+}) {
+  const [confirmName, setConfirmName] = React.useState("");
+  const [deleting, setDeleting] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open) setConfirmName("");
+  }, [open, form?.id]);
+
+  const matches =
+    form !== null && confirmName.trim() === form.title.trim();
+
+  const handleDelete = async () => {
+    if (!form || !matches) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/forms/${form.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to delete form");
+      toast.success("Form deleted");
+      onOpenChange(false);
+      onDeleted();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete form");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Delete form?</DialogTitle>
+          <DialogDescription>
+            This permanently deletes{" "}
+            <span className="font-medium text-foreground">{form?.title}</span>{" "}
+            and all of its responses. This cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2">
+          <label
+            htmlFor="delete-form-confirm"
+            className="text-sm text-muted-foreground"
+          >
+            Type{" "}
+            <span className="font-medium text-foreground">{form?.title}</span> to
+            confirm
+          </label>
+          <Input
+            id="delete-form-confirm"
+            value={confirmName}
+            onChange={(e) => setConfirmName(e.target.value)}
+            placeholder={form?.title}
+            autoComplete="off"
+          />
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={deleting}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={handleDelete}
+            disabled={!matches || deleting}
+          >
+            {deleting ? "Deleting…" : "Delete form"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -286,25 +444,75 @@ export function DashboardNav({
   const [forms, setForms] = React.useState<SidebarForm[]>([]);
   const [loadingForms, setLoadingForms] = React.useState(true);
   const [query, setQuery] = React.useState("");
+  const [deleteTarget, setDeleteTarget] = React.useState<SidebarForm | null>(
+    null,
+  );
 
-  React.useEffect(() => {
-    let cancelled = false;
+  const refreshForms = React.useCallback(() => {
     setLoadingForms(true);
     fetch("/api/forms")
       .then((res) => res.json())
       .then((data: { forms?: SidebarForm[] }) => {
-        if (!cancelled) setForms(data.forms ?? []);
+        setForms(data.forms ?? []);
       })
-      .catch(() => {
-        if (!cancelled) setForms([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingForms(false);
+      .catch(() => setForms([]))
+      .finally(() => setLoadingForms(false));
+  }, []);
+
+  React.useEffect(() => {
+    refreshForms();
+  }, [pathname, refreshForms]);
+
+  const handleArchive = async (form: SidebarForm) => {
+    try {
+      const res = await fetch(`/api/forms/${form.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "archived" }),
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [pathname]);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to archive form");
+      setForms((prev) =>
+        prev.map((f) =>
+          f.id === form.id ? { ...f, status: "archived" as const } : f,
+        ),
+      );
+      toast.success("Form archived");
+      router.refresh();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to archive form");
+    }
+  };
+
+  const handleRestore = async (form: SidebarForm) => {
+    try {
+      const res = await fetch(`/api/forms/${form.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "draft" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to restore form");
+      setForms((prev) =>
+        prev.map((f) =>
+          f.id === form.id ? { ...f, status: "draft" as const } : f,
+        ),
+      );
+      toast.success("Form restored to draft");
+      router.refresh();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to restore form");
+    }
+  };
+
+  const handleDeleted = () => {
+    if (deleteTarget && deleteTarget.id === formId) {
+      router.push("/dashboard");
+    }
+    setForms((prev) => prev.filter((f) => f.id !== deleteTarget?.id));
+    setDeleteTarget(null);
+    router.refresh();
+  };
 
   const onLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -402,6 +610,9 @@ export function DashboardNav({
                   activeFormId={formId}
                   collapsed={collapsed}
                   onNavigate={onNavigate}
+                  onArchive={handleArchive}
+                  onRestore={handleRestore}
+                  onDeleteRequest={setDeleteTarget}
                 />
               </div>
             </div>
@@ -417,6 +628,15 @@ export function DashboardNav({
           <SidebarUserMenu user={user} collapsed={collapsed} onLogout={onLogout} />
         </div>
       </div>
+
+      <DeleteFormDialog
+        form={deleteTarget}
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        onDeleted={handleDeleted}
+      />
     </TooltipProvider>
   );
 }

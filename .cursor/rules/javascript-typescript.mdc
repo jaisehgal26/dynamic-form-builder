@@ -6,13 +6,13 @@ alwaysApply: false
 
 # JavaScript / TypeScript (FormForge)
 
-Applies to `src/` today and `frontend/` after the monorepo split.
+Applies to `frontend/`.
 
 ## Types
 
 - Prefer `strict` TypeScript. No `any` unless documented and unavoidable.
 - Use `unknown` + narrowing for external/API data.
-- Domain types live in `src/types/` (`form.ts`, `response.ts`).
+- Domain types live in `frontend/src/types/` (`form.ts`, `response.ts`).
 
 ## Structure
 
@@ -36,7 +36,7 @@ async function submitResponse(formId: string, answers: Answers): Promise<Respons
 
 - Always `await` or handle promises — no floating promises.
 - Use typed errors at boundaries; avoid bare `throw "string"`.
-- Reuse `src/lib/api.ts` patterns for consistent API errors.
+- Reuse `frontend/src/lib/api.ts` patterns for consistent API errors.
 
 ## Modules
 
@@ -45,11 +45,12 @@ async function submitResponse(formId: string, answers: Answers): Promise<Respons
 
 ## React / Next.js
 
-- App Router: routes in `src/app/`, UI in `src/components/`, API client in `src/lib/`.
+- App Router: routes in `frontend/src/app/`, UI in `frontend/src/components/`, API client in `frontend/src/lib/`.
 - Server Components for data fetching; Client Components only for interactivity (`"use client"`).
-- **Interim:** call same-origin `/api/*` Route Handlers.
-- **Post-migration:** call FastAPI via `src/lib/` helpers (`API_URL` server-side) — no business logic in components.
-- Builder state: Zustand (`src/stores/use-builder-store.ts`). Extract hooks when logic is reused or a component exceeds ~80 lines.
+- Client components: `fetch('/api/...')` (proxied to FastAPI).
+- Server components: `serverFetch()` from `frontend/src/lib/server-api.ts` — no business logic in components.
+- Builder state: Zustand (`frontend/src/stores/use-builder-store.ts`). Extract hooks when logic is reused or a component exceeds ~80 lines.
+- Update `docs/frontend.md` when adding routes or major component areas.
 - `NEXT_PUBLIC_*` for browser-safe config only. Secrets stay server-side (`AUTH_SECRET`, `API_URL`).
 
 ## Style
