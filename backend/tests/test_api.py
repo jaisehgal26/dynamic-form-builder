@@ -196,3 +196,22 @@ def test_response_limit_is_enforced(client, db):
     assert ok.status_code == 200
     full = client.post("/api/public/forms/demo/responses", json={"answers": {"a": "y"}})
     assert full.status_code == 410
+
+
+def test_csv_escape_neutralises_formulas_but_keeps_numbers():
+    from app.services.export import csv_escape
+
+    assert csv_escape("=HYPERLINK(\"http://x\")") == "\"'=HYPERLINK(\"\"http://x\"\")\""
+    assert csv_escape("@SUM(A1)") == "'@SUM(A1)"
+    assert csv_escape("+1") == "'+1"
+    assert csv_escape(-5) == "-5"
+    assert csv_escape("plain") == "plain"
+
+
+def test_export_route_is_reachable_and_returns_csv(client):
+    _signup(client, "exporter@example.com")
+    form = client.post("/api/forms", json={"title": "Export me"}).json()["form"]
+    res = client.get(f"/api/forms/{form['id']}/responses/export")
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("text/csv")
+    assert res.text.startswith("Response ID,Submitted At")

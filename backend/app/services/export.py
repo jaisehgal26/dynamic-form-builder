@@ -12,6 +12,10 @@ def csv_escape(value: Any) -> str:
         s = json.dumps(value)
     else:
         s = str(value)
+    # Spreadsheet apps run cells that start with = + - @ (or tab/CR) as formulas, so a
+    # respondent could plant one. Prefix text with an apostrophe; real numbers are left alone.
+    if not isinstance(value, (int, float)) and s[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        s = "'" + s
     if any(c in s for c in '",\n\r'):
         return '"' + s.replace('"', '""') + '"'
     return s

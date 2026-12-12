@@ -52,6 +52,39 @@ def list_responses(
     }
 
 
+# Must be declared before /{response_id}, otherwise "export" is matched as a response id.
+@router.get("/{form_id}/responses/export")
+def export_responses(
+    form_id: str,
+    session: dict = Depends(require_session),
+    db: Session = Depends(get_db),
+):
+    load_form_for_owner(db, form_id, session["userId"])
+    fields = load_form_fields(db, form_id)
+    rows_db = (
+        db.query(FormResponse)
+        .filter(FormResponse.form_id == form_id)
+        .order_by(FormResponse.submitted_at.desc())
+        .all()
+    )
+    rows = [
+        {
+            "id": r.id,
+            "submittedAt": ms_timestamp(r.submitted_at),
+            "startedAt": ms_timestamp(r.started_at),
+            "completionTimeSeconds": r.completion_time_seconds,
+            "answers": r.answers_json or {},
+        }
+        for r in rows_db
+    ]
+    csv = responses_to_csv(fields, rows)
+    return PlainTextResponse(
+        csv,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="responses-{form_id}.csv"'},
+    )
+
+
 @router.get("/{form_id}/responses/{response_id}")
 def get_response(
     form_id: str,
@@ -97,35 +130,3 @@ def delete_response(
         db.delete(row)
         db.commit()
     return {"ok": True}
-
-
-@router.get("/{form_id}/responses/export")
-def export_responses(
-    form_id: str,
-    session: dict = Depends(require_session),
-    db: Session = Depends(get_db),
-):
-    load_form_for_owner(db, form_id, session["userId"])
-    fields = load_form_fields(db, form_id)
-    rows_db = (
-        db.query(FormResponse)
-        .filter(FormResponse.form_id == form_id)
-        .order_by(FormResponse.submitted_at.desc())
-        .all()
-    )
-    rows = [
-        {
-            "id": r.id,
-            "submittedAt": ms_timestamp(r.submitted_at),
-            "startedAt": ms_timestamp(r.started_at),
-            "completionTimeSeconds": r.completion_time_seconds,
-            "answers": r.answers_json or {},
-        }
-        for r in rows_db
-    ]
-    csv = responses_to_csv(fields, rows)
-    return PlainTextResponse(
-        csv,
-        media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="responses-{form_id}.csv"'},
-    )
