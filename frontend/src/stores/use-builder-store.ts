@@ -125,11 +125,38 @@ function snapshotOf(state: BuilderState): Snapshot {
   };
 }
 
-/** Produce a partial state update plus a fresh history entry. */
+const COALESCE_WINDOW_MS = 1000;
+let lastEdit: { key: string; at: number } | null = null;
+
+/** Forget the edit being grouped, so the next change always starts a new undo step. */
+export function resetEditCoalescing() {
+  lastEdit = null;
+}
+
+/**
+ * Produce a partial state update plus a history entry.
+ *
+ * Passing `coalesceKey` groups rapid repeated edits of the same thing (typing in a label)
+ * into one undo step: while edits with the same key keep arriving less than a second
+ * apart, no new snapshot is pushed, so one undo reverts the whole burst.
+ */
 function withHistory(
   state: BuilderState,
   patch: Partial<BuilderState>,
+  coalesceKey?: string,
+  now: number = Date.now(),
 ): Partial<BuilderState> {
+  const coalesce =
+    coalesceKey !== undefined &&
+    lastEdit !== null &&
+    lastEdit.key === coalesceKey &&
+    now - lastEdit.at < COALESCE_WINDOW_MS &&
+    state.past.length > 0 &&
+    state.future.length === 0;
+  lastEdit = coalesceKey === undefined ? null : { key: coalesceKey, at: now };
+  if (coalesce) {
+    return { ...patch, isDirty: true };
+  }
   const past = [...state.past, snapshotOf(state)];
   if (past.length > HISTORY_LIMIT) past.shift();
   return {
@@ -181,9 +208,9 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
     }),
 
   setTitle: (title) =>
-    set((state) => withHistory(state, { title })),
+    set((state) => withHistory(state, { title }, "title")),
   setDescription: (description) =>
-    set((state) => withHistory(state, { description })),
+    set((state) => withHistory(state, { description }, "description")),
   setStatus: (status) => set({ status }),
 
   selectField: (fieldId) => set({ selectedFieldId: fieldId }),
@@ -207,11 +234,15 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
 
   updateField: (fieldId, patch) =>
     set((state) =>
-      withHistory(state, {
-        fields: state.fields.map((f) =>
-          f.id === fieldId ? { ...f, ...patch } : f,
-        ),
-      }),
+      withHistory(
+        state,
+        {
+          fields: state.fields.map((f) =>
+            f.id === fieldId ? { ...f, ...patch } : f,
+          ),
+        },
+        `field:${fieldId}:${Object.keys(patch).sort().join(",")}`,
+      ),
     ),
 
   duplicateField: (fieldId) => {
@@ -332,6 +363,7 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
     }),
 
   undo: () => {
+    resetEditCoalescing();
     const state = get();
     const last = state.past[state.past.length - 1];
     if (!last) return;
@@ -349,6 +381,7 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
   },
 
   redo: () => {
+    resetEditCoalescing();
     const state = get();
     const next = state.future[0];
     if (!next) return;

@@ -11,13 +11,19 @@ STOP_WORDS = {
 
 def compute_analytics(
     fields: list[dict[str, Any]],
-    events: list[dict[str, Any]],
-    responses: list[dict[str, Any]],
+    agg: dict[str, Any],
+    answers: list[dict[str, Any]],
     range_days: int = 14,
 ) -> dict[str, Any]:
-    total_views = sum(1 for e in events if e["eventType"] == "view")
-    total_starts = sum(1 for e in events if e["eventType"] == "start")
-    total_submissions = len(responses)
+    """Build the analytics payload from database aggregates.
+
+    `agg` holds counts computed by SQL (event counts, step views, response totals, per-day
+    counts and average completion time). Only per-question statistics still look at the
+    answers themselves, and they receive nothing else: `answers` is a list of answer dicts.
+    """
+    total_views = agg["views"]
+    total_starts = agg["starts"]
+    total_submissions = agg["submissions"]
 
     if total_starts:
         completion_rate = min(100, round((total_submissions / total_starts) * 100))
@@ -26,43 +32,26 @@ def compute_analytics(
     else:
         completion_rate = 0
 
-    times = [
-        r["completionTimeSeconds"]
-        for r in responses
-        if isinstance(r.get("completionTimeSeconds"), (int, float)) and r["completionTimeSeconds"] > 0
-    ]
-    avg_completion_seconds = round(sum(times) / len(times)) if times else 0
-
     today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    per_day = agg["responses_by_day"]
     responses_by_day = []
     for i in range(range_days - 1, -1, -1):
-        day = today - timedelta(days=i)
-        key = day.strftime("%Y-%m-%d")
-        count = sum(
-            1
-            for r in responses
-            if datetime.fromtimestamp(r["submittedAt"] / 1000, tz=timezone.utc).strftime("%Y-%m-%d") == key
-        )
-        responses_by_day.append({"date": key, "count": count})
+        key = (today - timedelta(days=i)).strftime("%Y-%m-%d")
+        responses_by_day.append({"date": key, "count": per_day.get(key, 0)})
 
     steps = sorted({f["step"] for f in fields if f.get("step", 0) > 0})
-    dropoff_by_step = [
-        {
-            "step": step,
-            "views": sum(1 for e in events if e["eventType"] == "step_view" and e.get("step") == step),
-        }
-        for step in steps
-    ]
+    dropoff_by_step = [{"step": step, "views": agg["step_views"].get(step, 0)} for step in steps]
 
     input_fields = [f for f in fields if f["type"] not in ("section_heading", "page_break")]
-    questions = [_question_stats(f, responses) for f in input_fields]
+    rows = [{"answers": a} for a in answers]
+    questions = [_question_stats(f, rows) for f in input_fields]
 
     return {
         "totalViews": total_views,
         "totalStarts": total_starts,
         "totalSubmissions": total_submissions,
         "completionRate": completion_rate,
-        "avgCompletionSeconds": avg_completion_seconds,
+        "avgCompletionSeconds": agg["avg_completion_seconds"],
         "responsesByDay": responses_by_day,
         "dropoffByStep": dropoff_by_step,
         "questions": questions,
@@ -137,11 +126,7 @@ def _words(text: str) -> list[str]:
     return re.sub(r"[^\w\s]", " ", text.lower()).split()
 
 
-def compute_funnel(events: list[dict[str, Any]], total_submissions: int) -> dict[str, Any]:
-    step_counts: dict[int, int] = {}
-    for e in events:
-        if e["eventType"] == "step_view" and e.get("step") is not None:
-            step_counts[e["step"]] = step_counts.get(e["step"], 0) + 1
+def compute_funnel(step_counts: dict[int, int], total_submissions: int) -> dict[str, Any]:
     steps_sorted = sorted(step_counts.keys())
     first = step_counts.get(steps_sorted[0], 0) if steps_sorted else 0
     out = []
@@ -164,31 +149,25 @@ def compute_funnel(events: list[dict[str, Any]], total_submissions: int) -> dict
 
 
 def compute_interaction_insights(
-    fields: list[dict[str, Any]], events: list[dict[str, Any]]
+    fields: list[dict[str, Any]],
+    by_field: dict[str, int],
+    error_by_field: dict[str, int],
+    drop_offs: dict[int, int],
+    step_views: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    by_field: dict[str, int] = {}
-    error_by_field: dict[str, int] = {}
-    drop_offs: dict[int, int] = {}
+    """`by_field`, `error_by_field` and `drop_offs` are SQL counts. `step_views` is the
+    (sessionId, step, createdAt) timeline of step_view events, the only raw rows needed
+    to measure time spent per step."""
     session_step_times: dict[str, dict[int, float]] = {}
     last_by_session: dict[str, dict[str, Any]] = {}
-
-    for e in events:
-        et = e["eventType"]
-        fid = e.get("fieldId")
-        if et in ("field_focus", "field_change") and fid:
-            by_field[fid] = by_field.get(fid, 0) + 1
-        if et == "field_error" and fid:
-            error_by_field[fid] = error_by_field.get(fid, 0) + 1
-        if et == "drop_off" and e.get("step") is not None:
-            drop_offs[e["step"]] = drop_offs.get(e["step"], 0) + 1
-        if et == "step_view" and e.get("step") is not None and e.get("sessionId"):
-            sid = e["sessionId"]
-            last = last_by_session.get(sid)
-            if last and last["step"] != e["step"]:
-                elapsed = max(0, e["createdAt"] - last["ts"])
-                session_step_times.setdefault(sid, {})
-                session_step_times[sid][last["step"]] = session_step_times[sid].get(last["step"], 0) + elapsed
-            last_by_session[sid] = {"step": e["step"], "ts": e["createdAt"]}
+    for e in step_views:
+        sid = e["sessionId"]
+        last = last_by_session.get(sid)
+        if last and last["step"] != e["step"]:
+            elapsed = max(0, e["createdAt"] - last["ts"])
+            session_step_times.setdefault(sid, {})
+            session_step_times[sid][last["step"]] = session_step_times[sid].get(last["step"], 0) + elapsed
+        last_by_session[sid] = {"step": e["step"], "ts": e["createdAt"]}
 
     labels = {f["id"]: f["label"] for f in fields}
 

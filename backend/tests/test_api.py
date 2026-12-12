@@ -215,3 +215,31 @@ def test_export_route_is_reachable_and_returns_csv(client):
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("text/csv")
     assert res.text.startswith("Response ID,Submitted At")
+
+
+def test_analytics_uses_database_aggregates(db):
+    from datetime import datetime, timezone
+
+    from app.api.v1.endpoints.analytics import _build_analytics, _response_totals, _step_view_counts, _since
+    from app.models import FormEvent, FormResponse
+
+    _published_form(db)
+    now = datetime.now(timezone.utc)
+    for i, et in enumerate(["view", "view", "view", "start", "start", "step_view", "step_view"]):
+        db.add(FormEvent(id=f"e{i}", form_id="f1", event_type=et, step=1 if et == "step_view" else None, session_id="s"))
+    for i, (ans, secs) in enumerate([({"a": "hello world"}, 10), ({"a": "hello"}, 30), ({"a": ""}, None)]):
+        db.add(FormResponse(id=f"r{i}", form_id="f1", answers_json=ans, completion_time_seconds=secs, submitted_at=now))
+    db.commit()
+
+    result = _build_analytics(db, "f1", "7d")
+    assert (result["totalViews"], result["totalStarts"], result["totalSubmissions"]) == (3, 2, 3)
+    assert result["completionRate"] == 100  # 3 submissions / 2 starts, capped at 100
+    assert result["avgCompletionSeconds"] == 20  # rows without a time are ignored
+    assert result["responsesByDay"][-1]["count"] == 3
+    q = next(q for q in result["questions"] if q["fieldId"] == "a")
+    assert (q["answeredCount"], q["emptyCount"]) == (2, 1)
+    assert {"word": "hello", "count": 2} in q["topWords"]
+
+    since, _ = _since("7d")
+    assert _step_view_counts(db, "f1", since) == {1: 2}
+    assert _response_totals(db, "f1", since)[0] == 3
