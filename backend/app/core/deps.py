@@ -3,6 +3,7 @@ from datetime import datetime
 from fastapi import Cookie, Depends, Request
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.constants import SESSION_COOKIE_NAME
 from app.core.database import get_db
 from app.core.exceptions import AuthError
@@ -36,11 +37,20 @@ def get_current_user(
 
 
 def client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    real = request.headers.get("x-real-ip")
-    return real or "anonymous"
+    """Best-effort client address for rate limiting.
+
+    Only the platform-set header named by TRUSTED_IP_HEADER is believed. X-Forwarded-For
+    and X-Real-IP are caller-controlled unless a trusted proxy overwrites them, so they
+    are ignored; otherwise anyone could rotate the header to dodge every limit.
+    """
+    header = settings.trusted_ip_header.strip().lower()
+    if header:
+        value = request.headers.get(header)
+        if value:
+            return value.split(",")[0].strip()
+    if request.client and request.client.host:
+        return request.client.host
+    return "anonymous"
 
 
 def ms_timestamp(dt: datetime | None) -> int | None:

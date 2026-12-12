@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     # Namespace all Redis keys — safe to share Upstash DB with QuickPad (uses its own prefix)
     redis_key_prefix: str = Field(default="formforge:", validation_alias="REDIS_KEY_PREFIX")
     app_env: str = Field(default="development", validation_alias="APP_ENV")
+    # Header set by the hosting platform's edge with the real client IP. Unlike
+    # X-Forwarded-For it cannot be supplied by the caller on Vercel. Leave empty to
+    # use the socket address only.
+    trusted_ip_header: str = Field(
+        default="x-vercel-forwarded-for", validation_alias="TRUSTED_IP_HEADER"
+    )
 
     @property
     def is_production(self) -> bool:

@@ -79,3 +79,55 @@ def test_redis_key_prefix():
 
     assert _redis_key("submit:1.2.3.4:my-form").startswith("formforge:rl:")
     assert "quickpad" not in _redis_key("test")
+
+
+def _signup(client, email):
+    return client.post(
+        "/api/auth/signup",
+        json={"name": "Test User", "email": email, "password": "password123"},
+    )
+
+
+def test_session_cookie_is_secure_in_production(client, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "app_env", "production")
+    res = _signup(client, "prod@example.com")
+    set_cookie = res.headers["set-cookie"].lower()
+    assert "httponly" in set_cookie
+    assert "samesite=lax" in set_cookie
+    assert "secure" in set_cookie
+
+
+def test_session_cookie_not_secure_in_development(client, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "app_env", "development")
+    res = _signup(client, "dev@example.com")
+    assert "secure" not in res.headers["set-cookie"].lower()
+
+
+def _request(headers: dict[str, str]):
+    from starlette.requests import Request
+
+    return Request(
+        {
+            "type": "http",
+            "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
+            "client": ("203.0.113.9", 1234),
+        }
+    )
+
+
+def test_client_ip_ignores_spoofable_forwarded_for():
+    from app.core.deps import client_ip
+
+    req = _request({"x-forwarded-for": "1.1.1.1", "x-real-ip": "2.2.2.2"})
+    assert client_ip(req) == "203.0.113.9"
+
+
+def test_client_ip_uses_platform_header():
+    from app.core.deps import client_ip
+
+    req = _request({"x-vercel-forwarded-for": "198.51.100.7", "x-forwarded-for": "1.1.1.1"})
+    assert client_ip(req) == "198.51.100.7"

@@ -82,6 +82,9 @@ export function BuilderShell(props: BuilderShellProps) {
   const setStatus = useBuilderStore((s) => s.setStatus);
   const setAutosaveStatus = useBuilderStore((s) => s.setAutosaveStatus);
   const markClean = useBuilderStore((s) => s.markClean);
+  const acknowledgePasswordSaved = useBuilderStore(
+    (s) => s.acknowledgePasswordSaved,
+  );
   const setTitle = useBuilderStore((s) => s.setTitle);
   const importSchema = useBuilderStore((s) => s.importSchema);
   const undo = useBuilderStore((s) => s.undo);
@@ -172,13 +175,36 @@ export function BuilderShell(props: BuilderShellProps) {
         }
         const data = await res.json();
         setAutosaveStatus("saved", data.savedAt ?? Date.now());
-        markClean();
+        // The plaintext password was sent once; don't keep it in memory or undo history.
+        if (snap.access.password || snap.access.clearPassword) {
+          acknowledgePasswordSaved({
+            password: snap.access.password,
+            clearPassword: snap.access.clearPassword,
+          });
+        }
+        // Only mark clean if nothing changed while the request was in flight;
+        // otherwise the newer edit would never be saved.
+        const now = useBuilderStore.getState();
+        if (
+          now.title === snap.title &&
+          now.description === snap.description &&
+          now.fields === snap.fields &&
+          now.settings === snap.settings &&
+          now.theme === snap.theme &&
+          now.access.expiresAt === snap.access.expiresAt &&
+          now.access.responseLimit === snap.access.responseLimit &&
+          now.access.collectEmail === snap.access.collectEmail &&
+          now.access.password === null &&
+          !now.access.clearPassword
+        ) {
+          markClean();
+        }
       } catch (err: unknown) {
         setAutosaveStatus("error");
         toast.error(err instanceof Error ? err.message : "Autosave failed");
       }
     },
-    [props.formId, setAutosaveStatus, markClean],
+    [props.formId, setAutosaveStatus, markClean, acknowledgePasswordSaved],
   );
 
   React.useEffect(() => {

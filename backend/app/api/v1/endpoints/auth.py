@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.constants import SESSION_COOKIE_NAME, SESSION_DURATION_DAYS
 from app.core.database import get_db
 from app.core.deps import get_current_user, require_session
@@ -34,7 +35,8 @@ def _set_session_cookie(response: Response, token: str) -> None:
         value=token,
         httponly=True,
         samesite="lax",
-        secure=False,
+        # HTTPS-only in production (APP_ENV=production); plain HTTP still works locally.
+        secure=settings.is_production,
         path="/",
         max_age=60 * 60 * 24 * SESSION_DURATION_DAYS,
     )

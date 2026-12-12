@@ -95,6 +95,15 @@ interface BuilderState {
   }) => void;
   setAutosaveStatus: (status: AutosaveStatus, savedAt?: number | null) => void;
   markClean: () => void;
+  /**
+   * Call after a save that carried a plaintext password (or a clear request) succeeded.
+   * Drops the plaintext from the live state and from every undo/redo snapshot, and
+   * records what the server now has. Does not mark the form dirty or add history.
+   */
+  acknowledgePasswordSaved: (saved: {
+    password: string | null;
+    clearPassword: boolean;
+  }) => void;
   undo: () => void;
   redo: () => void;
   canUndo: () => boolean;
@@ -297,6 +306,30 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
     })),
 
   markClean: () => set({ isDirty: false }),
+
+  acknowledgePasswordSaved: (saved) =>
+    set((state) => {
+      const scrub = (snap: Snapshot): Snapshot =>
+        snap.access.password === null
+          ? snap
+          : { ...snap, access: { ...snap.access, password: null } };
+      const stillSame = state.access.password === saved.password;
+      const hasPassword = saved.clearPassword
+        ? false
+        : saved.password
+          ? true
+          : state.access.hasPassword;
+      return {
+        past: state.past.map(scrub),
+        future: state.future.map(scrub),
+        access: {
+          ...state.access,
+          hasPassword: stillSame ? hasPassword : state.access.hasPassword,
+          password: stillSame ? null : state.access.password,
+          clearPassword: stillSame ? false : state.access.clearPassword,
+        },
+      };
+    }),
 
   undo: () => {
     const state = get();

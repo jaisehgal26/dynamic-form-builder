@@ -15,6 +15,15 @@ def _redis_key(key: str) -> str:
     return f"{prefix}rl:{key}" if prefix else f"rl:{key}"
 
 
+# INCR and EXPIRE must be one atomic step: if the process dies between two separate
+# commands the counter has no TTL and the key blocks that client forever.
+_INCR_WITH_TTL_LUA = (
+    "local c = redis.call('INCR', KEYS[1]) "
+    "if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end "
+    "return c"
+)
+
+
 def rate_limit(key: str, limit: int = 30, window_ms: int = 60_000) -> bool:
     """Return True if request is allowed."""
     if settings.upstash_redis_rest_url and settings.upstash_redis_rest_token:
@@ -41,9 +50,7 @@ def _redis_rate_limit(key: str, limit: int, window_ms: int) -> bool:
         client = redis.from_url(settings.redis_url or "")
         window_sec = max(1, window_ms // 1000)
         rkey = _redis_key(key)
-        current = client.incr(rkey)
-        if current == 1:
-            client.expire(rkey, window_sec)
+        current = int(client.eval(_INCR_WITH_TTL_LUA, 1, rkey, window_sec))
         return current <= limit
     except Exception:
         return _memory_rate_limit(key, limit, window_ms)
@@ -57,14 +64,13 @@ def _upstash_rate_limit(key: str, limit: int, window_ms: int) -> bool:
         token = settings.upstash_redis_rest_token
         headers = {"Authorization": f"Bearer {token}"}
         with httpx.Client(timeout=5.0) as client:
-            incr = client.post(url + "/incr/" + rkey, headers=headers)
-            count = incr.json().get("result", 1)
-            if count == 1:
-                client.post(
-                    url + f"/expire/{rkey}/{window_sec}",
-                    headers=headers,
-                )
-            return int(count) <= limit
+            res = client.post(
+                url,
+                headers=headers,
+                json=["EVAL", _INCR_WITH_TTL_LUA, 1, rkey, window_sec],
+            )
+            res.raise_for_status()
+            return int(res.json()["result"]) <= limit
     except Exception:
         return _memory_rate_limit(key, limit, window_ms)
 

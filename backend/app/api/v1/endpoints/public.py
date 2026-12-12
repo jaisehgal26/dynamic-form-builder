@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import client_ip
 from app.core.exceptions import AppError
@@ -76,6 +77,7 @@ def verify_password_route(
         value=token,
         httponly=True,
         samesite="lax",
+        secure=settings.is_production,
         path="/",
         max_age=6 * 60 * 60,
     )
