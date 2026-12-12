@@ -139,7 +139,7 @@ def compute_funnel(step_counts: dict[int, int], total_submissions: int) -> dict[
             "retention": round((views / first) * 100) if first else 0,
             "dropFromPrev": max(0, round(((prev - views) / prev) * 100)) if prev else 0,
         })
-    completion_rate = round((total_submissions / first) * 100) if first else 0
+    completion_rate = min(100, round((total_submissions / first) * 100)) if first else 0
     worst = max(out, key=lambda s: s["dropFromPrev"], default=None)
     return {
         "steps": out,

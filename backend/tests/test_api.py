@@ -243,3 +243,9 @@ def test_analytics_uses_database_aggregates(db):
     since, _ = _since("7d")
     assert _step_view_counts(db, "f1", since) == {1: 2}
     assert _response_totals(db, "f1", since)[0] == 3
+
+
+def test_funnel_completion_rate_never_exceeds_100():
+    from app.services.analytics import compute_funnel
+
+    assert compute_funnel({1: 1}, 2)["completionRate"] == 100
