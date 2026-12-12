@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.deps import client_ip
+from app.core.deps import anonymize_ip, client_ip
 from app.core.exceptions import AppError
 from app.core.rate_limit import parse_device_from_ua, rate_limit
 from app.core.security import (
@@ -16,7 +16,7 @@ from app.core.security import (
     verify_access_token,
     verify_password,
 )
-from app.models import FormEvent, FormResponse
+from app.models import Form, FormEvent, FormResponse
 from app.services.forms import (
     is_field_visible,
     load_form_by_slug,
@@ -107,11 +107,6 @@ def submit_response(
     if form.expires_at and form.expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
         raise AppError("This form is no longer accepting responses.", 410)
 
-    if form.response_limit and form.response_limit > 0:
-        count = db.query(func.count(FormResponse.id)).filter(FormResponse.form_id == form.id).scalar() or 0
-        if count >= form.response_limit:
-            raise AppError("This form has reached its submission limit.", 410)
-
     if form.password_hash:
         cookie_name = cookie_name_for_slug(slug)
         token = request.cookies.get(cookie_name) or access_cookie
@@ -121,12 +116,17 @@ def submit_response(
     fields = load_form_fields(db, form.id)
     settings = read_settings(form)
     errors: dict[str, str] = {}
+    # Keep only answers to fields that exist and are currently visible: answers to hidden
+    # (conditional) fields or made-up keys must not be stored.
+    clean_answers: dict = {}
     for field in fields:
         if field["type"] in ("section_heading", "page_break"):
             continue
         if not is_field_visible(field, body.answers):
             continue
         value = body.answers.get(field["id"])
+        if field["id"] in body.answers:
+            clean_answers[field["id"]] = value
         empty = value is None or value == "" or (isinstance(value, list) and len(value) == 0)
         if field.get("required") and empty:
             errors[field["id"]] = "This field is required."
@@ -152,20 +152,28 @@ def submit_response(
     if started_at:
         completion = max(0, int((submitted_at - started_at).total_seconds()))
 
+    # Enforce the limit while holding a row lock on the form, so concurrent submissions
+    # cannot all pass the count check and overshoot the limit.
+    if form.response_limit and form.response_limit > 0:
+        db.query(Form).filter(Form.id == form.id).with_for_update().first()
+        count = db.query(func.count(FormResponse.id)).filter(FormResponse.form_id == form.id).scalar() or 0
+        if count >= form.response_limit:
+            raise AppError("This form has reached its submission limit.", 410)
+
     response_id = generate_id("resp")
     db.add(
         FormResponse(
             id=response_id,
             form_id=form.id,
             respondent_email=body.respondentEmail,
-            answers_json=body.answers,
+            answers_json=clean_answers,
             metadata_json={
                 **(body.metadata or {}),
                 "hidden": body.hidden or {},
                 "sessionId": body.sessionId,
                 **device_info,
                 "referrer": referrer,
-                "ip": ip,
+                "ip": anonymize_ip(ip),
             },
             started_at=started_at,
             submitted_at=submitted_at,
@@ -178,7 +186,7 @@ def submit_response(
             form_id=form.id,
             event_type="submit",
             session_id=body.sessionId,
-            metadata_json={**device_info, "referrer": referrer, "ip": ip},
+            metadata_json={**device_info, "referrer": referrer, "ip": anonymize_ip(ip)},
         )
     )
     db.commit()
@@ -208,7 +216,7 @@ def track_event(
             step=body.step,
             field_id=body.fieldId,
             session_id=body.sessionId,
-            metadata_json={**(body.metadata or {}), **device_info, "ip": ip},
+            metadata_json={**(body.metadata or {}), **device_info, "ip": anonymize_ip(ip)},
         )
     )
     db.commit()

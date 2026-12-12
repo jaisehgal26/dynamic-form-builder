@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime
 
 from fastapi import Cookie, Depends, Request
@@ -51,6 +52,13 @@ def client_ip(request: Request) -> str:
     if request.client and request.client.host:
         return request.client.host
     return "anonymous"
+
+
+def anonymize_ip(ip: str) -> str:
+    """Keyed hash of the address: still lets analytics tell visitors apart, but the
+    database no longer holds raw IPs."""
+    digest = hashlib.sha256(f"{settings.auth_secret}:{ip}".encode()).hexdigest()
+    return digest[:16]
 
 
 def ms_timestamp(dt: datetime | None) -> int | None:

@@ -140,3 +140,59 @@ def test_database_url_pins_psycopg2_driver():
     assert _driver_url("postgres://u:p@h/db") == "postgresql+psycopg2://u:p@h/db"
     assert _driver_url("postgresql+psycopg://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
     assert _driver_url("sqlite:///:memory:") == "sqlite:///:memory:"
+
+
+def _published_form(db, *, response_limit=None):
+    from app.models import Form, FormField, User
+
+    db.add(User(id="u1", name="Owner", email="owner@example.com", password_hash="x"))
+    db.add(
+        Form(
+            id="f1", user_id="u1", title="T", slug="demo", status="published",
+            response_limit=response_limit,
+        )
+    )
+    db.add(FormField(id="a", form_id="f1", type="short_text", label="A", position=0))
+    db.add(
+        FormField(
+            id="b", form_id="f1", type="short_text", label="B", position=1,
+            logic_json=[{"action": "show", "sourceFieldId": "a", "operator": "equals", "value": "yes"}],
+        )
+    )
+    db.commit()
+
+
+def test_submit_drops_hidden_and_unknown_answers_and_hashes_ip(client, db):
+    from app.models import FormResponse
+
+    _published_form(db)
+    res = client.post(
+        "/api/public/forms/demo/responses",
+        json={"answers": {"a": "no", "b": "should be dropped", "zzz": "made up"}},
+        headers={"x-vercel-forwarded-for": "198.51.100.7"},
+    )
+    assert res.status_code == 200
+    row = db.query(FormResponse).one()
+    assert row.answers_json == {"a": "no"}
+    assert row.metadata_json["ip"] != "198.51.100.7"
+    assert len(row.metadata_json["ip"]) == 16
+
+
+def test_submit_keeps_visible_conditional_answer(client, db):
+    from app.models import FormResponse
+
+    _published_form(db)
+    res = client.post(
+        "/api/public/forms/demo/responses",
+        json={"answers": {"a": "yes", "b": "kept"}},
+    )
+    assert res.status_code == 200
+    assert db.query(FormResponse).one().answers_json == {"a": "yes", "b": "kept"}
+
+
+def test_response_limit_is_enforced(client, db):
+    _published_form(db, response_limit=1)
+    ok = client.post("/api/public/forms/demo/responses", json={"answers": {"a": "x"}})
+    assert ok.status_code == 200
+    full = client.post("/api/public/forms/demo/responses", json={"answers": {"a": "y"}})
+    assert full.status_code == 410
