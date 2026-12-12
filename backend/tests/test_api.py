@@ -131,3 +131,12 @@ def test_client_ip_uses_platform_header():
 
     req = _request({"x-vercel-forwarded-for": "198.51.100.7", "x-forwarded-for": "1.1.1.1"})
     assert client_ip(req) == "198.51.100.7"
+
+
+def test_database_url_pins_psycopg2_driver():
+    from app.core.database import _driver_url
+
+    assert _driver_url("postgresql://u:p@h/db") == "postgresql+psycopg2://u:p@h/db"
+    assert _driver_url("postgres://u:p@h/db") == "postgresql+psycopg2://u:p@h/db"
+    assert _driver_url("postgresql+psycopg://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+    assert _driver_url("sqlite:///:memory:") == "sqlite:///:memory:"
