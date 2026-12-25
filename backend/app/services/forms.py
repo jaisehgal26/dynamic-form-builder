@@ -1,4 +1,5 @@
 import json
+import re
 from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Any
@@ -119,37 +120,55 @@ def resolve_public_form(db: Session, slug: str) -> dict[str, Any]:
     }
 
 
+# Rule evaluation and step order exist twice: here and in frontend/src/lib/form-helpers.ts.
+# They must agree, or the server demands answers to questions the visitor never saw.
+# tests/logic-cases.json runs against both.
+
+_NUMBER = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?")
+
+
+def _to_number(value: Any) -> float | None:
+    """The value as a number, or None when it is not one (blank, text, a list, a boolean)."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str) and _NUMBER.fullmatch(value.strip()):
+        return float(value.strip())
+    return None
+
+
+def _to_text(value: Any) -> str:
+    """The text JavaScript's String() gives for a JSON value, with "" for null."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
 def evaluate_logic(rule: dict[str, Any], answers: dict[str, Any]) -> bool:
     value = answers.get(rule.get("sourceFieldId"))
     op = rule.get("operator")
     target = rule.get("value")
 
     if op == "is_empty":
-        return value is None or value == "" or (isinstance(value, list) and len(value) == 0)
+        return value is None or value == "" or value == []
     if op == "is_not_empty":
-        return not (
-            value is None or value == "" or (isinstance(value, list) and len(value) == 0)
-        )
-    if op == "equals":
-        if isinstance(value, list):
-            return target in value
-        return str(value or "") == str(target or "")
-    if op == "not_equals":
-        if isinstance(value, list):
-            return target not in value
-        return str(value or "") != str(target or "")
-    if op == "contains":
-        if isinstance(value, list):
-            return target in value
-        return str(target or "") in str(value or "")
-    if op == "not_contains":
-        if isinstance(value, list):
-            return target not in value
-        return str(target or "") not in str(value or "")
-    if op == "greater_than":
-        return float(value or 0) > float(target or 0)
-    if op == "less_than":
-        return float(value or 0) < float(target or 0)
+        return not (value is None or value == "" or value == [])
+    if op in ("equals", "not_equals"):
+        matches = target in value if isinstance(value, list) else _to_text(value) == _to_text(target)
+        return matches if op == "equals" else not matches
+    if op in ("contains", "not_contains"):
+        found = target in value if isinstance(value, list) else _to_text(target) in _to_text(value)
+        return found if op == "contains" else not found
+    if op in ("greater_than", "less_than"):
+        left, right = _to_number(value), _to_number(target)
+        if left is None or right is None:
+            return False
+        return left > right if op == "greater_than" else left < right
     return False
 
 
@@ -164,6 +183,57 @@ def is_field_visible(field: dict[str, Any], answers: dict[str, Any]) -> bool:
     if show_rules:
         return any(evaluate_logic(r, answers) for r in show_rules)
     return True
+
+
+def _next_step(
+    fields: list[dict[str, Any]], steps: list[int], path: list[int], answers: dict[str, Any]
+) -> int | None:
+    """The step after the last one in path, or None when the form ends there."""
+    current = path[-1]
+    known = _answers_on_path(fields, path, answers)
+    for field in fields:
+        if field["step"] != current or not is_field_visible(field, known):
+            continue
+        for rule in field.get("logic") or []:
+            action = rule.get("action")
+            if action not in ("go_to_step", "end_form") or not evaluate_logic(rule, known):
+                continue
+            if action == "end_form":
+                return None
+            target = rule.get("targetStep")
+            if target in steps and target != current:
+                return target
+    index = steps.index(current) + 1
+    return steps[index] if index < len(steps) else None
+
+
+def _answers_on_path(
+    fields: list[dict[str, Any]], path: list[int], answers: dict[str, Any]
+) -> dict[str, Any]:
+    """Only answers from steps on the path count: rules must not see skipped or later steps."""
+    ids = {f["id"] for f in fields if f["step"] in path}
+    return {key: value for key, value in answers.items() if key in ids}
+
+
+def reachable_fields(
+    fields: list[dict[str, Any]], multi_step: bool, answers: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """The fields this visitor was shown, following the same steps and jumps as the browser."""
+    steps = sorted({f["step"] for f in fields})
+    if not multi_step or len(steps) < 2:
+        known = {f["id"]: answers[f["id"]] for f in fields if f["id"] in answers}
+        return [f for f in fields if is_field_visible(f, known)]
+
+    path: list[int] = []
+    shown: list[dict[str, Any]] = []
+    step: int | None = steps[0]
+    # A step already on the path means a jump back that still matches; stop instead of looping.
+    while step is not None and step not in path:
+        path.append(step)
+        known = _answers_on_path(fields, path, answers)
+        shown += [f for f in fields if f["step"] == step and is_field_visible(f, known)]
+        step = _next_step(fields, steps, path, answers)
+    return shown
 
 
 def save_full_schema(
