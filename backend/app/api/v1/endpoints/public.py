@@ -18,9 +18,9 @@ from app.core.security import (
 )
 from app.models import Form, FormEvent, FormResponse
 from app.services.forms import (
-    is_field_visible,
     load_form_by_slug,
     load_form_fields,
+    reachable_fields,
     read_settings,
     resolve_public_form,
 )
@@ -114,15 +114,13 @@ def submit_response(
             raise AppError("Password required to submit this form.", 401)
 
     fields = load_form_fields(db, form.id)
-    settings = read_settings(form)
+    form_settings = read_settings(form)
     errors: dict[str, str] = {}
-    # Keep only answers to fields that exist and are currently visible: answers to hidden
-    # (conditional) fields or made-up keys must not be stored.
+    # Check and keep only the fields this visitor was shown. Answers to hidden fields, to
+    # steps their answers skipped, and to made-up keys are not required and not stored.
     clean_answers: dict = {}
-    for field in fields:
+    for field in reachable_fields(fields, bool(form_settings.get("multiStep")), body.answers):
         if field["type"] in ("section_heading", "page_break"):
-            continue
-        if not is_field_visible(field, body.answers):
             continue
         value = body.answers.get(field["id"])
         if field["id"] in body.answers:

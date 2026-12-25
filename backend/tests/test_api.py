@@ -249,3 +249,65 @@ def test_funnel_completion_rate_never_exceeds_100():
     from app.services.analytics import compute_funnel
 
     assert compute_funnel({1: 1}, 2)["completionRate"] == 100
+
+
+def _logic_cases():
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "tests" / "logic-cases.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", _logic_cases()["rules"], ids=lambda c: c["name"])
+def test_logic_rule_matches_browser(case):
+    """The same cases run against the TypeScript copy in frontend/tests/logic.test.ts."""
+    from app.services.forms import evaluate_logic
+
+    rule = {"sourceFieldId": "a", "operator": case["operator"], "value": case.get("value")}
+    answers = {"a": case["answer"]} if "answer" in case else {}
+    assert evaluate_logic(rule, answers) is case["expected"]
+
+
+@pytest.mark.parametrize("case", _logic_cases()["paths"], ids=lambda c: c["name"])
+def test_step_path_matches_browser(case):
+    from app.services.forms import reachable_fields
+
+    fields = reachable_fields(case["fields"], case["multiStep"], case["answers"])
+    assert [f["id"] for f in fields] == case["visible"]
+
+
+def _two_step_form(db, rule, *, collect_email=False):
+    from app.models import Form, FormField, User
+
+    db.add(User(id="u1", name="Owner", email="owner@example.com", password_hash="x"))
+    db.add(
+        Form(
+            id="f1", user_id="u1", title="T", slug="demo", status="published",
+            settings_json={"multiStep": True}, collect_email=collect_email,
+        )
+    )
+    db.add(
+        FormField(id="a", form_id="f1", type="short_text", label="A", position=0, step=1, logic_json=[rule])
+    )
+    db.add(FormField(id="b", form_id="f1", type="short_text", label="B", position=1, step=2, required=True))
+    db.commit()
+
+
+def test_submit_does_not_require_skipped_steps_or_keep_their_answers(client, db):
+    from app.models import FormResponse
+
+    _two_step_form(db, {"action": "end_form", "sourceFieldId": "a", "operator": "equals", "value": "stop"})
+    missing = client.post("/api/public/forms/demo/responses", json={"answers": {"a": "go on"}})
+    assert missing.status_code == 422
+    assert "b" in missing.json()["fields"]
+
+    ended = client.post("/api/public/forms/demo/responses", json={"answers": {"a": "stop", "b": "old"}})
+    assert ended.status_code == 200
+    assert db.query(FormResponse).one().answers_json == {"a": "stop"}
+
+
+def test_submit_with_text_in_a_number_rule_does_not_crash(client, db):
+    _two_step_form(db, {"action": "show", "sourceFieldId": "a", "operator": "greater_than", "value": "5"})
+    res = client.post("/api/public/forms/demo/responses", json={"answers": {"a": "abc", "b": "x"}})
+    assert res.status_code == 200

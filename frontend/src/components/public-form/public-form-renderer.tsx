@@ -16,7 +16,12 @@ import type {
   FormFieldDef,
   PublicFormPayload,
 } from "@/types/form";
-import { groupFieldsByStep, isFieldVisible } from "@/lib/form-helpers";
+import {
+  answersOnPath,
+  groupFieldsByStep,
+  isFieldVisible,
+  nextStep,
+} from "@/lib/form-helpers";
 import { cn } from "@/lib/utils";
 
 interface PublicFormRendererProps {
@@ -125,7 +130,11 @@ export function PublicFormRenderer({ form, preview, inheritSurface }: PublicForm
   );
   const useMultiStep = form.settings.multiStep && stepKeys.length > 1;
 
-  const [stepIndex, setStepIndex] = React.useState(0);
+  // The steps visited so far. Back drops the last one, so it never lands on a skipped step.
+  const [visited, setVisited] = React.useState<number[]>([]);
+  // In the builder preview, a visited step can disappear while the form is being edited.
+  const existing = visited.filter((step) => stepKeys.includes(step));
+  const path = existing.length > 0 ? existing : stepKeys.slice(0, 1);
   const [answers, setAnswers] = React.useState<Record<string, unknown>>(() =>
     buildInitialAnswers(form.fields, params),
   );
@@ -145,10 +154,27 @@ export function PublicFormRenderer({ form, preview, inheritSurface }: PublicForm
   });
   const sessionIdRef = React.useRef<string>("");
 
-  const currentStep = useMultiStep ? stepKeys[stepIndex] : stepKeys[0] ?? 1;
-  const currentFields = stepsMap.get(currentStep) ?? [];
-  const visibleFields = currentFields.filter((f) => isFieldVisible(f, answers));
-  const isLastStep = !useMultiStep || stepIndex === stepKeys.length - 1;
+  const currentStep = path[path.length - 1] ?? 1;
+  const stepIndex = Math.max(0, stepKeys.indexOf(currentStep));
+  // With multi-step off, everything is on one page.
+  const sortedFields = React.useMemo(
+    () => Array.from(stepsMap.values()).flat(),
+    [stepsMap],
+  );
+  const currentFields = useMultiStep
+    ? (stepsMap.get(currentStep) ?? [])
+    : sortedFields;
+  const knownAnswers = useMultiStep
+    ? answersOnPath(sortedFields, path, answers)
+    : answers;
+  const visibleFields = currentFields.filter((f) =>
+    isFieldVisible(f, knownAnswers),
+  );
+  const upcomingStep = useMultiStep
+    ? nextStep(sortedFields, stepKeys, path, answers)
+    : null;
+  // Also true on an earlier step when an "end the form" rule matches.
+  const isFinalStep = upcomingStep === null;
   const progress = useMultiStep
     ? Math.round(((stepIndex + 1) / stepKeys.length) * 100)
     : 0;
@@ -269,7 +295,7 @@ export function PublicFormRenderer({ form, preview, inheritSurface }: PublicForm
         }
       }
     }
-    if (form.collectEmail && isLastStep) {
+    if (form.collectEmail && isFinalStep) {
       if (!respondentEmail || !/^\S+@\S+\.\S+$/.test(respondentEmail)) {
         newErrors["__email"] = "Enter a valid email.";
         valid = false;
@@ -284,34 +310,19 @@ export function PublicFormRenderer({ form, preview, inheritSurface }: PublicForm
   const handleNext = () => {
     if (!validateStep()) return;
 
-    // Honor "go_to_step" or "end_form" logic on visible fields
-    for (const f of visibleFields) {
-      for (const rule of f.logic ?? []) {
-        if (rule.action !== "go_to_step" && rule.action !== "end_form") continue;
-        if (!matchRule(rule, answers)) continue;
-        if (rule.action === "end_form") {
-          void handleSubmit();
-          return;
-        }
-        if (rule.action === "go_to_step" && rule.targetStep) {
-          const idx = stepKeys.indexOf(rule.targetStep);
-          if (idx >= 0) {
-            setStepIndex(idx);
-            return;
-          }
-        }
-      }
-    }
-
-    if (isLastStep) {
+    if (upcomingStep === null) {
       void handleSubmit();
-    } else {
-      setStepIndex((i) => Math.min(stepKeys.length - 1, i + 1));
+      return;
     }
+    const seen = path.indexOf(upcomingStep);
+    // Jumping back to a visited step rewinds to it instead of adding it twice.
+    setVisited(
+      seen >= 0 ? path.slice(0, seen + 1) : [...path, upcomingStep],
+    );
   };
 
   const handleBack = () => {
-    setStepIndex((i) => Math.max(0, i - 1));
+    setVisited(path.slice(0, -1));
   };
 
   const handleSubmit = async () => {
@@ -420,7 +431,7 @@ export function PublicFormRenderer({ form, preview, inheritSurface }: PublicForm
           ))
         )}
 
-        {form.collectEmail && isLastStep && (
+        {form.collectEmail && isFinalStep && (
           <div className="space-y-2">
             <Label htmlFor="ff-respondent-email" className="text-base font-medium">
               Your email
@@ -450,7 +461,7 @@ export function PublicFormRenderer({ form, preview, inheritSurface }: PublicForm
       )}
 
       <div className="mt-8 flex items-center justify-between gap-3 pt-1">
-        {useMultiStep && stepIndex > 0 ? (
+        {useMultiStep && path.length > 1 ? (
           <Button
             variant="ghost"
             onClick={handleBack}
@@ -474,7 +485,7 @@ export function PublicFormRenderer({ form, preview, inheritSurface }: PublicForm
         >
           {submitting ? (
             <Loader2 className="h-4 w-4 animate-spin" />
-          ) : isLastStep ? (
+          ) : isFinalStep ? (
             submitText
           ) : (
             <>
@@ -512,47 +523,6 @@ function ThankYouScreen({
       </p>
     </div>
   );
-}
-
-function matchRule(
-  rule: import("@/types/form").LogicRule,
-  answers: Record<string, unknown>,
-): boolean {
-  const value = answers[rule.sourceFieldId];
-  switch (rule.operator) {
-    case "is_empty":
-      return (
-        value === null ||
-        value === undefined ||
-        value === "" ||
-        (Array.isArray(value) && value.length === 0)
-      );
-    case "is_not_empty":
-      return !(
-        value === null ||
-        value === undefined ||
-        value === "" ||
-        (Array.isArray(value) && value.length === 0)
-      );
-    case "equals":
-      if (Array.isArray(value)) return value.includes(rule.value as string);
-      return String(value ?? "") === String(rule.value ?? "");
-    case "not_equals":
-      if (Array.isArray(value)) return !value.includes(rule.value as string);
-      return String(value ?? "") !== String(rule.value ?? "");
-    case "contains":
-      if (Array.isArray(value)) return value.includes(rule.value as string);
-      return String(value ?? "").includes(String(rule.value ?? ""));
-    case "not_contains":
-      if (Array.isArray(value)) return !value.includes(rule.value as string);
-      return !String(value ?? "").includes(String(rule.value ?? ""));
-    case "greater_than":
-      return Number(value) > Number(rule.value);
-    case "less_than":
-      return Number(value) < Number(rule.value);
-    default:
-      return false;
-  }
 }
 
 function validateField(

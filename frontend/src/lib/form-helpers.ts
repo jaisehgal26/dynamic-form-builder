@@ -119,6 +119,21 @@ export function buildFormSchema(opts: {
   };
 }
 
+// Rule evaluation and step order exist twice: here and in backend/app/services/forms.py.
+// They must agree, or the server demands answers to questions the visitor never saw.
+// tests/logic-cases.json runs against both.
+
+const NUMBER = /^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$/;
+
+/** The value as a number, or NaN when it is not one (blank, text, a list, a boolean). */
+function toNumber(value: unknown): number {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && NUMBER.test(value.trim())) {
+    return Number(value.trim());
+  }
+  return NaN;
+}
+
 export function evaluateLogic(
   rule: LogicRule,
   answers: Record<string, unknown>,
@@ -148,9 +163,9 @@ export function evaluateLogic(
       if (Array.isArray(value)) return !value.includes(rule.value as string);
       return !String(value ?? "").includes(String(rule.value ?? ""));
     case "greater_than":
-      return Number(value) > Number(rule.value);
+      return toNumber(value) > toNumber(rule.value);
     case "less_than":
-      return Number(value) < Number(rule.value);
+      return toNumber(value) < toNumber(rule.value);
     default:
       return false;
   }
@@ -172,6 +187,45 @@ export function isFieldVisible(
   }
 
   return true;
+}
+
+type StepField = Pick<FormFieldDef, "id" | "step" | "logic">;
+
+/** Only answers from steps on the path count: rules must not see skipped or later steps. */
+export function answersOnPath(
+  fields: StepField[],
+  path: number[],
+  answers: Record<string, unknown>,
+): Record<string, unknown> {
+  const known: Record<string, unknown> = {};
+  for (const f of fields) {
+    if (path.includes(f.step) && f.id in answers) known[f.id] = answers[f.id];
+  }
+  return known;
+}
+
+/** The step after the last one in `path`, or null when the form ends there. */
+export function nextStep(
+  fields: FormFieldDef[],
+  steps: number[],
+  path: number[],
+  answers: Record<string, unknown>,
+): number | null {
+  const current = path[path.length - 1];
+  const known = answersOnPath(fields, path, answers);
+  for (const field of fields) {
+    if (field.step !== current || !isFieldVisible(field, known)) continue;
+    for (const rule of field.logic ?? []) {
+      if (rule.action !== "go_to_step" && rule.action !== "end_form") continue;
+      if (!evaluateLogic(rule, known)) continue;
+      if (rule.action === "end_form") return null;
+      const target = rule.targetStep;
+      if (target !== undefined && target !== current && steps.includes(target)) {
+        return target;
+      }
+    }
+  }
+  return steps[steps.indexOf(current) + 1] ?? null;
 }
 
 export function groupFieldsByStep(

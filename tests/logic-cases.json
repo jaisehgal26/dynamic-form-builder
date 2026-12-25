@@ -1,0 +1,121 @@
+{
+  "rules": [
+    { "name": "less_than is false when unanswered", "operator": "less_than", "value": "5", "expected": false },
+    { "name": "less_than is false when cleared", "operator": "less_than", "value": "5", "answer": "", "expected": false },
+    { "name": "less_than counts zero as a number", "operator": "less_than", "value": "5", "answer": 0, "expected": true },
+    { "name": "less_than reads numeric text", "operator": "less_than", "value": "5", "answer": " 4.5 ", "expected": true },
+    { "name": "less_than is false for a list", "operator": "less_than", "value": "5", "answer": ["1"], "expected": false },
+    { "name": "less_than is false when the rule has no number", "operator": "less_than", "value": "", "answer": -1, "expected": false },
+    { "name": "greater_than is false for text", "operator": "greater_than", "value": "5", "answer": "abc", "expected": false },
+    { "name": "greater_than is false for hex text", "operator": "greater_than", "value": "5", "answer": "0x10", "expected": false },
+    { "name": "greater_than is false for underscored text", "operator": "greater_than", "value": "5", "answer": "1_000", "expected": false },
+    { "name": "greater_than is false for true", "operator": "greater_than", "value": "0", "answer": true, "expected": false },
+    { "name": "greater_than compares numbers", "operator": "greater_than", "value": "5", "answer": 10, "expected": true },
+    { "name": "equals matches zero", "operator": "equals", "value": "0", "answer": 0, "expected": true },
+    { "name": "equals does not treat unanswered as zero", "operator": "equals", "value": "0", "expected": false },
+    { "name": "not_equals matches zero", "operator": "not_equals", "value": "0", "answer": 0, "expected": false },
+    { "name": "equals matches true as text", "operator": "equals", "value": "true", "answer": true, "expected": true },
+    { "name": "equals looks inside a list", "operator": "equals", "value": "a", "answer": ["a", "b"], "expected": true },
+    { "name": "contains finds a zero", "operator": "contains", "value": "0", "answer": 10, "expected": true },
+    { "name": "is_empty is false for zero", "operator": "is_empty", "answer": 0, "expected": false },
+    { "name": "is_empty is true for an empty list", "operator": "is_empty", "answer": [], "expected": true }
+  ],
+  "paths": [
+    {
+      "name": "no jumps visits every step",
+      "multiStep": true,
+      "fields": [{ "id": "a", "step": 1 }, { "id": "b", "step": 2 }, { "id": "c", "step": 3 }],
+      "answers": {}, "path": [1, 2, 3], "visible": ["a", "b", "c"]
+    },
+    {
+      "name": "go_to_step skips the steps between",
+      "multiStep": true,
+      "fields": [
+        { "id": "a", "step": 1, "logic": [{ "action": "go_to_step", "targetStep": 3, "sourceFieldId": "a", "operator": "equals", "value": "skip" }] },
+        { "id": "b", "step": 2 }, { "id": "c", "step": 3 }
+      ],
+      "answers": { "a": "skip" }, "path": [1, 3], "visible": ["a", "c"]
+    },
+    {
+      "name": "go_to_step does nothing when the rule does not match",
+      "multiStep": true,
+      "fields": [
+        { "id": "a", "step": 1, "logic": [{ "action": "go_to_step", "targetStep": 3, "sourceFieldId": "a", "operator": "equals", "value": "skip" }] },
+        { "id": "b", "step": 2 }, { "id": "c", "step": 3 }
+      ],
+      "answers": { "a": "stay" }, "path": [1, 2, 3], "visible": ["a", "b", "c"]
+    },
+    {
+      "name": "end_form stops after the current step",
+      "multiStep": true,
+      "fields": [
+        { "id": "a", "step": 1, "logic": [{ "action": "end_form", "sourceFieldId": "a", "operator": "equals", "value": "stop" }] },
+        { "id": "b", "step": 2 }
+      ],
+      "answers": { "a": "stop" }, "path": [1], "visible": ["a"]
+    },
+    {
+      "name": "rules on a hidden field do not run",
+      "multiStep": true,
+      "fields": [
+        { "id": "a", "step": 1 },
+        { "id": "h", "step": 1, "logic": [
+          { "action": "hide", "sourceFieldId": "a", "operator": "is_not_empty" },
+          { "action": "end_form", "sourceFieldId": "a", "operator": "is_not_empty" }
+        ] },
+        { "id": "b", "step": 2 }
+      ],
+      "answers": { "a": "x" }, "path": [1, 2], "visible": ["a", "b"]
+    },
+    {
+      "name": "answers from a skipped step do not affect later steps",
+      "multiStep": true,
+      "fields": [
+        { "id": "a", "step": 1, "logic": [{ "action": "go_to_step", "targetStep": 3, "sourceFieldId": "a", "operator": "equals", "value": "skip" }] },
+        { "id": "b", "step": 2 },
+        { "id": "c", "step": 3, "logic": [{ "action": "show", "sourceFieldId": "b", "operator": "equals", "value": "old" }] }
+      ],
+      "answers": { "a": "skip", "b": "old" }, "path": [1, 3], "visible": ["a"]
+    },
+    {
+      "name": "answers from a later step do not change an earlier jump",
+      "multiStep": true,
+      "fields": [
+        { "id": "a", "step": 1, "logic": [{ "action": "end_form", "sourceFieldId": "b", "operator": "equals", "value": "x" }] },
+        { "id": "b", "step": 2 }
+      ],
+      "answers": { "b": "x" }, "path": [1, 2], "visible": ["a", "b"]
+    },
+    {
+      "name": "a jump to a missing step or to itself is ignored",
+      "multiStep": true,
+      "fields": [
+        { "id": "a", "step": 1, "logic": [
+          { "action": "go_to_step", "targetStep": 9, "sourceFieldId": "a", "operator": "is_empty" },
+          { "action": "go_to_step", "targetStep": 1, "sourceFieldId": "a", "operator": "is_empty" }
+        ] },
+        { "id": "b", "step": 2 }
+      ],
+      "answers": {}, "path": [1, 2], "visible": ["a", "b"]
+    },
+    {
+      "name": "a backward jump that still matches does not loop forever",
+      "multiStep": true,
+      "fields": [
+        { "id": "a", "step": 1 },
+        { "id": "b", "step": 2, "logic": [{ "action": "go_to_step", "targetStep": 1, "sourceFieldId": "b", "operator": "equals", "value": "again" }] },
+        { "id": "c", "step": 3 }
+      ],
+      "answers": { "b": "again" }, "path": [1, 2], "visible": ["a", "b"]
+    },
+    {
+      "name": "with multi-step off, every field is on one page and jumps are ignored",
+      "multiStep": false,
+      "fields": [
+        { "id": "a", "step": 1, "logic": [{ "action": "go_to_step", "targetStep": 3, "sourceFieldId": "a", "operator": "is_empty" }] },
+        { "id": "b", "step": 2 }, { "id": "c", "step": 3 }
+      ],
+      "answers": {}, "path": [1], "visible": ["a", "b", "c"]
+    }
+  ]
+}
