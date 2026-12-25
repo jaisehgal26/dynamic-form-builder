@@ -8,6 +8,7 @@ import type {
   FormTheme,
 } from "@/types/form";
 import { DEFAULT_SETTINGS, DEFAULT_THEME } from "@/types/form";
+import { HISTORY_LIMIT } from "@/lib/builder-limits";
 import { createDefaultField } from "@/lib/form-helpers";
 
 export type AutosaveStatus = "idle" | "saving" | "saved" | "error";
@@ -41,8 +42,6 @@ interface Snapshot {
   theme: FormTheme;
   access: AccessSettings;
 }
-
-const HISTORY_LIMIT = 50;
 
 interface BuilderState {
   formId: string | null;

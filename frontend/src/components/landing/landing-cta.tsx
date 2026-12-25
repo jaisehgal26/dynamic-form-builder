@@ -26,7 +26,7 @@ export function LandingCta({ session, dashboardHref }: LandingCtaProps) {
               Ready to build your next form?
             </h2>
             <p className="mx-auto mt-4 max-w-lg text-pretty text-muted-foreground">
-              Join teams using FormForge to capture better responses, faster.
+              Drag in a few questions, add logic, and share the link.
               Your first form is minutes away.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">

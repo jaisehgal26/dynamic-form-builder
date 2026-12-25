@@ -8,7 +8,6 @@ import { LandingFooter } from "@/components/landing/landing-footer";
 import { LandingHeader } from "@/components/landing/landing-header";
 import { LandingHero } from "@/components/landing/landing-hero";
 import { LandingSteps } from "@/components/landing/landing-steps";
-import { LandingTestimonials } from "@/components/landing/landing-testimonials";
 
 export const metadata = createPageMetadata({
   title: `${siteConfig.name} — ${siteConfig.tagline}`,
@@ -28,7 +27,6 @@ export default async function LandingPage() {
         <LandingHero session={!!session} dashboardHref={dashboardHref} />
         <LandingFeatures />
         <LandingSteps />
-        <LandingTestimonials />
         <LandingCta session={!!session} dashboardHref={dashboardHref} />
       </main>
       <LandingFooter />
