@@ -12,7 +12,6 @@ type LandingHeaderProps = {
 const navLinks = [
   { href: "#features", label: "Features" },
   { href: "#how-it-works", label: "How it works" },
-  { href: "#testimonials", label: "Stories" },
   { href: "#cta", label: "Get started" },
 ];
 

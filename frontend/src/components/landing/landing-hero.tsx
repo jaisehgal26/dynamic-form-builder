@@ -3,16 +3,19 @@ import { ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LandingDemoApp } from "@/components/landing/demo/landing-demo-app";
+import { HISTORY_LIMIT } from "@/lib/builder-limits";
+import { FIELD_TYPES } from "@/types/form";
 
 type LandingHeroProps = {
   session: boolean;
   dashboardHref: string;
 };
 
+// Facts about the builder itself. Do not put usage numbers here unless they are measured.
 const stats = [
-  { label: "Avg. completion rate", value: "74%" },
-  { label: "Forms published", value: "12k+" },
-  { label: "Response time", value: "<50ms" },
+  { label: "Field types", value: String(FIELD_TYPES.length) },
+  { label: "Undo steps", value: String(HISTORY_LIMIT) },
+  { label: "Response export", value: "CSV" },
 ];
 
 export function LandingHero({ session, dashboardHref }: LandingHeroProps) {
