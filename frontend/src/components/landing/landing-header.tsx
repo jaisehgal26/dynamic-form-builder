@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { buttonClass } from "@/components/ui/button";
+import { ThemeMenu } from "@/components/theme/theme-toggle";
 import { LogoMark } from "@/components/brand/logo";
 
 type LandingHeaderProps = {
@@ -12,50 +12,43 @@ type LandingHeaderProps = {
 const navLinks = [
   { href: "#features", label: "Features" },
   { href: "#how-it-works", label: "How it works" },
-  { href: "#cta", label: "Get started" },
 ];
 
+/** Sits on the wall, at the top of the hero. */
 export function LandingHeader({ session, dashboardHref }: LandingHeaderProps) {
+  const focus =
+    "rounded-field focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-text";
   return (
-    <header className="sticky top-0 z-50 border-b border-border/50 bg-background/70 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
-      <div className="container flex h-16 items-center justify-between">
-        <Link href="/" className="group">
-          <LogoMark />
+    <header className="wrap flex items-center gap-2 py-4">
+      <Link href="/" aria-label="FormForge home" className={`mr-auto ${focus}`}>
+        <LogoMark />
+      </Link>
+      <nav className="mr-3 hidden gap-6 text-sm md:flex" aria-label="Page sections">
+        {navLinks.map((link) => (
+          <a key={link.href} href={link.href} className={`text-muted hover:text-ink ${focus}`}>
+            {link.label}
+          </a>
+        ))}
+      </nav>
+      <ThemeMenu />
+      {session ? (
+        <Link href={dashboardHref} className={buttonClass({ variant: "primary" })}>
+          Your forms
+          <ArrowRight />
         </Link>
-
-        <nav className="hidden items-center gap-8 md:flex">
-          {navLinks.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="flex items-center gap-1.5">
-          <ThemeToggle />
-          {session ? (
-            <Button asChild size="sm" className="shadow-md shadow-primary/15">
-              <Link href={dashboardHref}>
-                Dashboard
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          ) : (
-            <>
-              <Button asChild size="sm" variant="ghost" className="hidden sm:inline-flex">
-                <Link href="/login">Log in</Link>
-              </Button>
-              <Button asChild size="sm" className="shadow-md shadow-primary/15">
-                <Link href="/signup">Get started free</Link>
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
+      ) : (
+        <>
+          <Link
+            href="/login"
+            className={buttonClass({ variant: "ghost", className: "max-sm:hidden!" })}
+          >
+            Log in
+          </Link>
+          <Link href="/signup" className={buttonClass({ variant: "primary" })}>
+            Start free
+          </Link>
+        </>
+      )}
     </header>
   );
 }

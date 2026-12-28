@@ -1,9 +1,4 @@
-import { type ClassValue, clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+export { clsx as cn } from "clsx";
 
 export function formatDate(date: Date | string | number): string {
   const d = new Date(date);

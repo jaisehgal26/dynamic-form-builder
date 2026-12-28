@@ -51,8 +51,9 @@ class EventBody(BaseModel):
 
 
 @router.get("/{slug}")
-def get_public_form(slug: str, db: Session = Depends(get_db)):
-    return resolve_public_form(db, slug)
+def get_public_form(slug: str, request: Request, db: Session = Depends(get_db)):
+    token = request.cookies.get(cookie_name_for_slug(slug))
+    return resolve_public_form(db, slug, unlocked=verify_access_token(token, slug))
 
 
 @router.post("/{slug}/verify-password")
@@ -81,11 +82,7 @@ def verify_password_route(
         path="/",
         max_age=6 * 60 * 60,
     )
-    resolution = resolve_public_form(db, slug)
-    if resolution.get("form"):
-        resolution["form"]["fields"] = load_form_fields(db, form.id)
-        resolution["state"] = "ok"
-    return resolution
+    return resolve_public_form(db, slug, unlocked=True)
 
 
 @router.post("/{slug}/responses")

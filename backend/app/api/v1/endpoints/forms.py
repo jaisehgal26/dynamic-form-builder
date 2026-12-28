@@ -66,6 +66,15 @@ def list_forms(session: dict = Depends(require_session), db: Session = Depends(g
         .group_by(FormEvent.form_id)
         .all()
     )
+    fields: dict[str, list[dict]] = {f.id: [] for f in forms}
+    rows = (
+        db.query(FormField.form_id, FormField.type, FormField.label)
+        .filter(FormField.form_id.in_(fields))
+        .order_by(FormField.step, FormField.position)
+    )
+    for form_id, field_type, label in rows:
+        if field_type != "page_break":
+            fields[form_id].append({"type": field_type, "label": label})
     out = sorted(
         [
             {
@@ -79,6 +88,11 @@ def list_forms(session: dict = Depends(require_session), db: Session = Depends(g
                 "publishedAt": ms_timestamp(f.published_at),
                 "responseCount": int(response_counts.get(f.id, 0)),
                 "viewCount": int(view_counts.get(f.id, 0)),
+                "color": read_theme(f)["primaryColor"],
+                "questionCount": sum(
+                    q["type"] != "section_heading" for q in fields[f.id]
+                ),
+                "firstQuestions": fields[f.id][:3],
             }
             for f in forms
         ],
@@ -137,6 +151,9 @@ def get_form(
             "expiresAt": ms_timestamp(form.expires_at),
             "responseLimit": form.response_limit,
             "collectEmail": bool(form.collect_email),
+            "responseCount": db.query(func.count(FormResponse.id))
+            .filter(FormResponse.form_id == form.id)
+            .scalar(),
         }
     }
 

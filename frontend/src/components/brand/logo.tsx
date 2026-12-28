@@ -22,10 +22,8 @@ export function Logo({ size = 32, className }: LogoProps) {
 }
 
 type LogoMarkProps = {
-  showText?: boolean;
   size?: "sm" | "md" | "lg";
   className?: string;
-  textClassName?: string;
 };
 
 const ICON_SIZE = {
@@ -34,23 +32,11 @@ const ICON_SIZE = {
   lg: 32,
 } as const;
 
-export function LogoMark({
-  showText = true,
-  size = "md",
-  className,
-  textClassName,
-}: LogoMarkProps) {
+export function LogoMark({ size = "md", className }: LogoMarkProps) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <Logo
-        size={ICON_SIZE[size]}
-        className="transition-transform group-hover:scale-[1.03]"
-      />
-      {showText && (
-        <span className={cn("text-sm font-semibold tracking-tightish", textClassName)}>
-          FormForge
-        </span>
-      )}
+    <span className={cn("inline-flex items-center gap-2.5 max-[22rem]:gap-1.5", className)}>
+      <Logo size={ICON_SIZE[size]} />
+      <span className="display text-xl leading-none max-[22rem]:text-base">FormForge</span>
     </span>
   );
 }

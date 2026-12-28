@@ -1,20 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { Heart, Star, ThumbsUp } from "lucide-react";
 import type { FormFieldDef } from "@/types/form";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
+import { DateInput } from "@/components/ui/date-field";
+import { Input, Textarea } from "@/components/ui/input";
+import { Rating } from "@/components/ui/rating";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 interface FieldRendererProps {
@@ -24,74 +17,60 @@ interface FieldRendererProps {
   onFocus?: () => void;
   onBlur?: () => void;
   error?: string | null;
-  primaryColor?: string;
 }
 
-export function FieldRenderer({
-  field,
-  value,
-  onChange,
-  onFocus,
-  onBlur,
-  error,
-  primaryColor,
-}: FieldRendererProps) {
+export function FieldRenderer({ field, error, ...control }: FieldRendererProps) {
   if (field.type === "section_heading") {
-    const level = field.config.headingLevel ?? "h2";
-    const headingClass = cn(
-      "tracking-tightish",
-      level === "h1" && "text-3xl font-semibold",
-      level === "h3" && "text-base font-semibold",
-      level === "h2" && "text-xl font-semibold",
-    );
+    const Heading = field.config.headingLevel ?? "h2";
     return (
-      <div className="space-y-1 pt-2">
-        {level === "h1" && <h1 className={headingClass}>{field.label}</h1>}
-        {level === "h2" && <h2 className={headingClass}>{field.label}</h2>}
-        {level === "h3" && <h3 className={headingClass}>{field.label}</h3>}
+      <div className="grid gap-1 pt-2">
+        <Heading
+          className={cn(
+            "font-semibold tracking-tight",
+            Heading === "h1" && "text-3xl",
+            Heading === "h2" && "text-xl",
+          )}
+        >
+          {field.label}
+        </Heading>
         {field.description && (
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {field.description}
-          </p>
+          <p className="text-sm text-muted">{field.description}</p>
         )}
       </div>
     );
   }
 
-  if (field.type === "page_break") {
-    return null;
-  }
+  if (field.type === "page_break") return null;
 
   return (
-    <div className="space-y-2">
-      <Label
-        htmlFor={field.id}
-        className="block text-base font-medium leading-snug tracking-tightish"
-      >
+    <div className="grid gap-2">
+      <label htmlFor={field.id} className="font-medium">
         {field.label}
         {field.required && (
-          <span className="ml-1 text-destructive" aria-hidden>
+          <span className="ml-1 text-danger-text" aria-hidden>
             *
           </span>
         )}
-      </Label>
+      </label>
       {field.description && (
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {field.description}
+        <p className="-mt-1 text-sm text-muted">{field.description}</p>
+      )}
+      <FieldControl field={field} invalid={!!error} {...control} />
+      {error && (
+        <p className="text-sm text-danger-text" role="alert">
+          {error}
         </p>
       )}
-      <FieldControl
-        field={field}
-        value={value}
-        onChange={onChange}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        primaryColor={primaryColor}
-      />
-      {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );
 }
+
+const INPUT_TYPES = {
+  short_text: "text",
+  email: "email",
+  phone: "tel",
+  number: "number",
+} as const;
 
 function FieldControl({
   field,
@@ -99,243 +78,131 @@ function FieldControl({
   onChange,
   onFocus,
   onBlur,
-  primaryColor,
-}: {
-  field: FormFieldDef;
-  value: unknown;
-  onChange: (v: unknown) => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
-  primaryColor?: string;
-}) {
+  invalid,
+}: Omit<FieldRendererProps, "error"> & { invalid: boolean }) {
+  const name = React.useId();
+  const text = {
+    id: field.id,
+    value: (value as string) ?? "",
+    onFocus,
+    onBlur,
+    placeholder: field.placeholder ?? "",
+    required: field.required,
+    "aria-invalid": invalid || undefined,
+    size: "lg" as const,
+  };
+  const options = field.config.options ?? [];
+
   switch (field.type) {
     case "short_text":
     case "email":
     case "phone":
+    case "number":
       return (
         <Input
-          id={field.id}
-          type={
-            field.type === "email"
-              ? "email"
-              : field.type === "phone"
-              ? "tel"
-              : "text"
-          }
+          {...text}
+          type={INPUT_TYPES[field.type]}
           inputMode={field.type === "phone" ? "tel" : undefined}
-          value={(value as string) ?? ""}
           onChange={(e) => onChange(e.target.value)}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          placeholder={field.placeholder ?? ""}
-          required={field.required}
-          className="h-11 text-base"
         />
       );
     case "long_text":
       return (
         <Textarea
-          id={field.id}
+          {...text}
           rows={4}
-          value={(value as string) ?? ""}
           onChange={(e) => onChange(e.target.value)}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          placeholder={field.placeholder ?? ""}
-          required={field.required}
-          className="text-base"
-        />
-      );
-    case "number":
-      return (
-        <Input
-          id={field.id}
-          type="number"
-          value={(value as string) ?? ""}
-          onChange={(e) => onChange(e.target.value)}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          placeholder={field.placeholder ?? ""}
-          required={field.required}
-          className="h-11 text-base"
         />
       );
     case "date":
+      return <DateInput {...text} onValueChange={onChange} />;
+    case "single_choice":
       return (
-        <Input
-          id={field.id}
-          type="date"
-          value={(value as string) ?? ""}
-          onChange={(e) => onChange(e.target.value)}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          required={field.required}
-          className="h-11 text-base"
-        />
+        <div className="grid gap-2" role="radiogroup" aria-label={field.label}>
+          {options.map((opt) => (
+            <Choice
+              key={opt.id}
+              type="radio"
+              name={name}
+              checked={value === opt.value}
+              onChange={() => onChange(opt.value)}
+            >
+              {opt.label}
+            </Choice>
+          ))}
+        </div>
       );
-    case "single_choice": {
-      const options = field.config.options ?? [];
-      const current = (value as string) ?? "";
-      return (
-        <RadioGroup
-          value={current}
-          onValueChange={(v) => onChange(v)}
-          className="gap-2"
-        >
-          {options.map((opt) => {
-            const checked = current === opt.value;
-            return (
-              <label
-                key={opt.id}
-                htmlFor={`${field.id}_${opt.id}`}
-                className={cn(
-                  "flex cursor-pointer items-center gap-3 rounded-lg border bg-background p-3.5 text-sm transition-all",
-                  checked
-                    ? "border-primary/50 bg-primary/5"
-                    : "border-border/70 hover:border-border hover:bg-muted/50",
-                )}
-              >
-                <RadioGroupItem
-                  id={`${field.id}_${opt.id}`}
-                  value={opt.value}
-                />
-                <span>{opt.label}</span>
-              </label>
-            );
-          })}
-        </RadioGroup>
-      );
-    }
     case "multiple_choice": {
-      const options = field.config.options ?? [];
-      const arr = Array.isArray(value) ? (value as string[]) : [];
+      const chosen = Array.isArray(value) ? (value as string[]) : [];
       return (
-        <div className="space-y-2">
-          {options.map((opt) => {
-            const checked = arr.includes(opt.value);
-            return (
-              <label
-                key={opt.id}
-                htmlFor={`${field.id}_${opt.id}`}
-                className={cn(
-                  "flex cursor-pointer items-center gap-3 rounded-lg border bg-background p-3.5 text-sm transition-all",
-                  checked
-                    ? "border-primary/50 bg-primary/5"
-                    : "border-border/70 hover:border-border hover:bg-muted/50",
-                )}
-              >
-                <Checkbox
-                  id={`${field.id}_${opt.id}`}
-                  checked={checked}
-                  onCheckedChange={(c) => {
-                    if (c) onChange([...arr, opt.value]);
-                    else onChange(arr.filter((v) => v !== opt.value));
-                  }}
-                />
-                <span>{opt.label}</span>
-              </label>
-            );
-          })}
+        <div className="grid gap-2" role="group" aria-label={field.label}>
+          {options.map((opt) => (
+            <Choice
+              key={opt.id}
+              type="checkbox"
+              checked={chosen.includes(opt.value)}
+              onChange={(e) =>
+                onChange(
+                  e.target.checked
+                    ? [...chosen, opt.value]
+                    : chosen.filter((v) => v !== opt.value),
+                )
+              }
+            >
+              {opt.label}
+            </Choice>
+          ))}
         </div>
       );
     }
-    case "dropdown": {
-      const options = field.config.options ?? [];
+    case "dropdown":
       return (
         <Select
+          id={field.id}
+          size="lg"
+          aria-invalid={invalid || undefined}
+          placeholder="Select an option"
           value={(value as string) ?? ""}
-          onValueChange={(v) => onChange(v)}
-        >
-          <SelectTrigger className="h-11 text-base">
-            <SelectValue placeholder="Select an option" />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((opt) => (
-              <SelectItem key={opt.id} value={opt.value}>
-                {opt.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={options}
+          onValueChange={onChange}
+        />
       );
-    }
-    case "rating": {
-      const max = field.config.maxRating ?? 5;
-      const current = Number(value ?? 0);
-      const Icon =
-        field.config.ratingIcon === "heart"
-          ? Heart
-          : field.config.ratingIcon === "thumb"
-          ? ThumbsUp
-          : Star;
+    case "rating":
       return (
-        <div className="flex items-center gap-1.5">
-          {Array.from({ length: max }).map((_, i) => {
-            const v = i + 1;
-            const active = v <= current;
-            return (
-              <button
-                key={v}
-                type="button"
-                onClick={() => onChange(v)}
-                className="rounded-md p-1 transition-transform duration-150 ease-smooth hover:scale-110 active:scale-95"
-                aria-label={`Rate ${v}`}
-              >
-                <Icon
-                  className={cn(
-                    "h-7 w-7 transition-colors",
-                    active ? "fill-current" : "stroke-current",
-                  )}
-                  style={
-                    active
-                      ? { color: primaryColor ?? "hsl(var(--primary))" }
-                      : { color: "hsl(var(--muted-foreground) / 0.5)" }
-                  }
-                />
-              </button>
-            );
-          })}
-        </div>
+        <Rating
+          label={field.label}
+          value={Number(value ?? 0)}
+          max={field.config.maxRating ?? 5}
+          shape={field.config.ratingIcon}
+          onValueChange={onChange}
+        />
       );
-    }
     case "nps": {
-      const current =
-        value === null || value === undefined ? null : Number(value);
+      const labels = field.config.npsLabels;
       return (
-        <div>
+        <div className="grid gap-2" role="group" aria-label={field.label}>
           <div className="flex flex-wrap gap-1.5">
-            {Array.from({ length: 11 }).map((_, i) => {
-              const active = current === i;
+            {Array.from({ length: 11 }, (_, i) => {
+              const active =
+                value !== null && value !== undefined && Number(value) === i;
               return (
-                <button
+                <Button
                   key={i}
-                  type="button"
+                  icon
+                  variant={active ? "primary" : "default"}
+                  className="tabular-nums"
+                  aria-pressed={active}
                   onClick={() => onChange(i)}
-                  className={cn(
-                    "flex h-10 w-10 items-center justify-center rounded-md border text-sm font-medium tabular-nums transition-all duration-150 ease-smooth",
-                    active
-                      ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                      : "border-border/70 bg-background text-foreground hover:border-border hover:bg-muted",
-                  )}
-                  style={
-                    active && primaryColor
-                      ? {
-                          backgroundColor: primaryColor,
-                          borderColor: primaryColor,
-                          color: "#fff",
-                        }
-                      : undefined
-                  }
                 >
                   {i}
-                </button>
+                </Button>
               );
             })}
           </div>
-          {(field.config.npsLabels?.low || field.config.npsLabels?.high) && (
-            <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-              <span>{field.config.npsLabels?.low}</span>
-              <span>{field.config.npsLabels?.high}</span>
+          {(labels?.low || labels?.high) && (
+            <div className="flex justify-between text-sm text-muted">
+              <span>{labels?.low}</span>
+              <span>{labels?.high}</span>
             </div>
           )}
         </div>
@@ -343,7 +210,7 @@ function FieldControl({
     }
     case "file_upload":
       return (
-        <div className="rounded-lg border border-dashed border-border/70 bg-muted/30 p-6 text-center text-sm text-muted-foreground">
+        <div className="rounded-field border border-dashed border-edge p-6 text-center text-sm text-muted">
           File upload is not enabled in this preview build.
         </div>
       );

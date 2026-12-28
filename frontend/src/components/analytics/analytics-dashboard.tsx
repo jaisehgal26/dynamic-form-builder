@@ -1,53 +1,44 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import {
-  BarChart3,
-  Check,
-  Clock,
-  Eye,
-  Inbox,
-  Pencil,
-  Sparkles,
-  TrendingDown,
-  Activity,
-  AlertCircle,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { MetricCard } from "./metric-card";
-import {
-  ChoiceDistributionChart,
-  ResponsesByDayChart,
-} from "./charts";
-import { FunnelSection } from "./funnel-section";
+import { Activity } from "lucide-react";
+import { Shop } from "@/components/shop/shop";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Select } from "@/components/ui/select";
 import type { AnalyticsSummary } from "@/types/response";
-import type {
-  FunnelSummary,
-  InteractionInsights,
-} from "@/lib/analytics";
-import { cn, formatDuration, truncate } from "@/lib/utils";
-import { toast } from "sonner";
+import type { FunnelSummary, InteractionInsights } from "@/lib/analytics";
+import { toast } from "@/lib/toast";
+import { cn, formatDuration } from "@/lib/utils";
+import { ResponsesByDayChart } from "./charts";
+import { QuestionNumbers } from "./question-numbers";
+import { WherePeopleStop } from "./where-people-stop";
 
 type Range = "all" | "today" | "7d" | "30d";
 
-const RANGE_LABEL: Record<Range, string> = {
-  all: "All time",
-  today: "Today",
-  "7d": "Last 7 days",
-  "30d": "Last 30 days",
-};
+const RANGES: { value: Range; label: string }[] = [
+  { value: "all", label: "All time" },
+  { value: "today", label: "Today" },
+  { value: "7d", label: "Last 7 days" },
+  { value: "30d", label: "Last 30 days" },
+];
+
+async function getReport<T>(formId: string, path: string, range: Range) {
+  const res = await fetch(`/api/forms/${formId}/${path}?range=${range}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Failed to load analytics");
+  return data as T;
+}
+
+/** All time starts at the first response, not at years of empty days. */
+function fromFirstResponse(days: AnalyticsSummary["responsesByDay"]) {
+  const first = days.findIndex((day) => day.count > 0);
+  return days.slice(Math.max(0, Math.min(first, days.length - 14)));
+}
 
 interface AnalyticsDashboardProps {
   formId: string;
-  formTitle: string;
+  /** Loaded for the last 30 days, which is where the date range starts. */
   initialAnalytics: AnalyticsSummary;
   initialFunnel: FunnelSummary;
   initialInsights: InteractionInsights;
@@ -55,480 +46,187 @@ interface AnalyticsDashboardProps {
 
 export function AnalyticsDashboard({
   formId,
-  formTitle,
   initialAnalytics,
   initialFunnel,
   initialInsights,
-  embedded = false,
-}: AnalyticsDashboardProps & { embedded?: boolean }) {
-  const [range, setRange] = React.useState<Range>("all");
+}: AnalyticsDashboardProps) {
+  const [range, setRange] = React.useState<Range>("30d");
   const [analytics, setAnalytics] = React.useState(initialAnalytics);
-  const [, startTransition] = React.useTransition();
+  const [funnel, setFunnel] = React.useState(initialFunnel);
+  const [insights, setInsights] = React.useState(initialInsights);
+  // The range whose numbers are on screen, and a count of the requests made.
+  const shown = React.useRef<Range>("30d");
+  const request = React.useRef(0);
   const [loading, setLoading] = React.useState(false);
 
   const refetch = React.useCallback(
     async (next: Range) => {
+      const id = ++request.current;
+      setRange(next);
       setLoading(true);
       try {
-        const res = await fetch(
-          `/api/forms/${formId}/analytics?range=${next}`,
-        );
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Failed to load analytics");
-        startTransition(() => setAnalytics(data.analytics));
+        const [summary, steps, interactions] = await Promise.all([
+          getReport<AnalyticsSummary>(formId, "analytics", next),
+          getReport<FunnelSummary>(formId, "analytics/funnel", next),
+          getReport<InteractionInsights>(
+            formId,
+            "analytics/interactions",
+            next,
+          ),
+        ]);
+        // A newer choice is on its way: its numbers win.
+        if (request.current !== id) return;
+        shown.current = next;
+        setAnalytics(summary);
+        setFunnel(steps);
+        setInsights(interactions);
       } catch (err: unknown) {
+        if (request.current !== id) return;
+        setRange(shown.current);
         toast.error(
           err instanceof Error ? err.message : "Failed to load analytics",
         );
       } finally {
-        setLoading(false);
+        if (request.current === id) setLoading(false);
       }
     },
     [formId],
   );
 
-  const noData =
-    analytics.totalViews === 0 &&
-    analytics.totalSubmissions === 0;
+  const noData = analytics.totalViews === 0 && analytics.totalSubmissions === 0;
 
   return (
-    <div
-      className={cn(
-        "mx-auto w-full max-w-6xl",
-        embedded ? "px-4 py-5 sm:px-6" : "px-4 py-6 sm:px-6 sm:py-10",
-      )}
-    >
-      {!embedded && (
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tightish">
-              {formTitle}
-            </h1>
-            <p className="text-sm text-muted-foreground">Form analytics</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={range}
-              onValueChange={(v) => {
-                setRange(v as Range);
-                void refetch(v as Range);
-              }}
-            >
-              <SelectTrigger className="h-9 w-[160px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(RANGE_LABEL) as Range[]).map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {RANGE_LABEL[r]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button asChild variant="ghost" size="sm">
-              <Link href={`/dashboard/forms/${formId}/builder`}>
-                <Pencil className="h-3.5 w-3.5" />
-                Edit
-              </Link>
-            </Button>
-            <Button asChild size="sm" variant="subtle">
-              <Link href={`/dashboard/forms/${formId}/responses`}>
-                <Inbox className="h-3.5 w-3.5" />
-                Responses
-              </Link>
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {embedded && (
-        <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
-          <Select
-            value={range}
-            onValueChange={(v) => {
-              setRange(v as Range);
-              void refetch(v as Range);
-            }}
-          >
-            <SelectTrigger className="h-9 w-[160px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(RANGE_LABEL) as Range[]).map((r) => (
-                <SelectItem key={r} value={r}>
-                  {RANGE_LABEL[r]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-
-      <div
-        className={cn(
-          "grid gap-3 transition-opacity sm:grid-cols-2 lg:grid-cols-5",
-          loading && "opacity-60",
-        )}
-      >
-        <MetricCard
-          label="Views"
-          value={analytics.totalViews.toLocaleString()}
-          icon={<Eye className="h-3.5 w-3.5" />}
-        />
-        <MetricCard
-          label="Starts"
-          value={analytics.totalStarts.toLocaleString()}
-          icon={<Sparkles className="h-3.5 w-3.5" />}
-        />
-        <MetricCard
-          label="Submissions"
-          value={analytics.totalSubmissions.toLocaleString()}
-          icon={<Check className="h-3.5 w-3.5" />}
-        />
-        <MetricCard
-          label="Completion"
-          value={`${analytics.completionRate}%`}
-          icon={<BarChart3 className="h-3.5 w-3.5" />}
-          accent
-        />
-        <MetricCard
-          label="Avg time"
-          value={
-            analytics.avgCompletionSeconds
-              ? formatDuration(analytics.avgCompletionSeconds)
-              : "—"
-          }
-          icon={<Clock className="h-3.5 w-3.5" />}
+    <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-5">
+      <div className="flex justify-end">
+        <Select
+          className="w-40!"
+          aria-label="Date range"
+          value={range}
+          options={RANGES}
+          onValueChange={(next) => void refetch(next)}
         />
       </div>
 
       {noData ? (
-        <div className="mt-8 rounded-xl border border-dashed border-border/70 bg-card p-12 text-center">
-          <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Activity className="h-4 w-4" />
-          </div>
-          <h3 className="text-sm font-medium tracking-tightish">
-            No data yet for this range
-          </h3>
-          <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted-foreground">
-            Share your form to start collecting views and responses. Stats
-            will appear here in real time.
-          </p>
+        <div className="card">
+          <EmptyState
+            icon={Activity}
+            title="Nobody has opened it in these days"
+            description="Share the form. Who opens it, where they stop and what they answer shows up here."
+          />
         </div>
       ) : (
-        <>
-          <div className="mt-6 grid gap-4 lg:grid-cols-2">
-            <Section title="Responses · last 14 days">
-              <ResponsesByDayChart data={analytics.responsesByDay} />
-            </Section>
-            <Section
-              title="Funnel"
-              description={`${initialFunnel.completionRate}% of starters reach submit.`}
-            >
-              <FunnelSection funnel={initialFunnel} />
-            </Section>
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-5 transition-opacity",
+            loading && "opacity-60",
+          )}
+        >
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <WherePeopleStop analytics={analytics} funnel={funnel} />
+            <TimeTaken analytics={analytics} insights={insights} />
           </div>
-
-          <InteractionInsightsSection insights={initialInsights} />
-
-          <div className="mt-10">
-            <h2 className="mb-3 text-sm font-medium tracking-tightish">
-              Question analytics
-            </h2>
-            {analytics.questions.length === 0 ? (
-              <div className="rounded-xl border border-border/60 bg-card p-10 text-center text-sm text-muted-foreground">
-                No question-level data yet.
-              </div>
-            ) : (
-              <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <Card title="Sent, day by day">
+              {analytics.responsesByDay.some((day) => day.count > 0) ? (
+                <ResponsesByDayChart
+                  data={fromFirstResponse(analytics.responsesByDay)}
+                />
+              ) : (
+                <p className="py-10 text-center text-sm text-muted">
+                  Nobody has sent it in these days.
+                </p>
+              )}
+            </Card>
+            <SlowSpots insights={insights} />
+          </div>
+          {analytics.questions.length > 0 && (
+            <section>
+              <h2 className="display mt-4 mb-4 text-3xl">What they answered</h2>
+              <div className="gap-5 md:columns-2 xl:columns-3">
                 {analytics.questions.map((q) => (
-                  <QuestionAnalyticsCard key={q.fieldId} q={q} />
+                  <QuestionNumbers key={q.fieldId} q={q} />
                 ))}
               </div>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-xl border border-border/60 bg-card p-5 shadow-xs">
-      <div className="mb-3">
-        <h3 className="text-sm font-medium tracking-tightish">{title}</h3>
-        {description && (
-          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
-        )}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function InteractionInsightsSection({
-  insights,
-}: {
-  insights: InteractionInsights;
-}) {
-  const empty =
-    !insights.mostInteractedField &&
-    !insights.mostErroredField &&
-    !insights.worstStep &&
-    insights.avgTimePerStepSeconds.length === 0;
-
-  if (empty) return null;
-
-  return (
-    <div className="mt-8">
-      <h2 className="mb-3 text-sm font-medium tracking-tightish">
-        Interaction insights
-      </h2>
-      <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-        Where respondents spend time, hesitate, or drop off. Use this to spot
-        confusing or frustrating fields.
-      </p>
-      <div className="grid gap-3 lg:grid-cols-3">
-        <InsightCard
-          icon={<Activity className="h-3.5 w-3.5" />}
-          label="Most interacted field"
-          value={
-            insights.mostInteractedField
-              ? truncate(insights.mostInteractedField.label, 36)
-              : "—"
-          }
-          hint={
-            insights.mostInteractedField
-              ? `${insights.mostInteractedField.count} interactions`
-              : "No data"
-          }
-        />
-        <InsightCard
-          icon={<AlertCircle className="h-3.5 w-3.5" />}
-          label="Most validation errors"
-          value={
-            insights.mostErroredField
-              ? truncate(insights.mostErroredField.label, 36)
-              : "—"
-          }
-          hint={
-            insights.mostErroredField
-              ? `${insights.mostErroredField.count} errors`
-              : "No errors recorded"
-          }
-        />
-        <InsightCard
-          icon={<TrendingDown className="h-3.5 w-3.5" />}
-          label="Highest drop-off step"
-          value={
-            insights.worstStep ? `Step ${insights.worstStep.step}` : "—"
-          }
-          hint={
-            insights.worstStep
-              ? `${insights.worstStep.dropOffs} respondents left here`
-              : "No drop-offs recorded"
-          }
-        />
-      </div>
-      {insights.avgTimePerStepSeconds.length > 0 && (
-        <div className="mt-3 rounded-xl border border-border/60 bg-card p-4">
-          <div className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground/70">
-            Avg time per step
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {insights.avgTimePerStepSeconds.map((s) => (
-              <div
-                key={s.step}
-                className="flex items-center gap-2 rounded-lg border border-border/60 bg-background px-3 py-1.5 text-xs"
-              >
-                <span className="text-muted-foreground">Step {s.step}</span>
-                <span className="font-medium tabular-nums">
-                  {formatDuration(s.avgSeconds)}
-                </span>
-              </div>
-            ))}
-          </div>
+            </section>
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function InsightCard({
-  icon,
-  label,
-  value,
-  hint,
+function TimeTaken({
+  analytics,
+  insights,
 }: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  hint?: string;
+  analytics: AnalyticsSummary;
+  insights: InteractionInsights;
 }) {
+  const pages = insights.avgTimePerStepSeconds;
   return (
-    <div className="rounded-xl border border-border/60 bg-card p-4">
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span className="text-muted-foreground/80">{icon}</span>
-        <span>{label}</span>
-      </div>
-      <div className="mt-1.5 text-base font-medium tracking-tightish">
-        {value}
-      </div>
-      {hint && (
-        <div className="mt-0.5 text-[11px] text-muted-foreground">{hint}</div>
+    <Shop className="flex flex-col rounded-card bg-(--shop-case) p-6">
+      <h2 className="display text-xl">Time it takes</h2>
+      <p className="display mt-3 text-6xl">
+        {analytics.avgCompletionSeconds
+          ? formatDuration(analytics.avgCompletionSeconds)
+          : "–"}
+      </p>
+      <p className="mt-3 text-sm text-muted">
+        {analytics.avgCompletionSeconds
+          ? "From opening it to sending it, on average."
+          : "No times recorded yet."}
+      </p>
+      {pages.length > 1 && (
+        <dl className="mt-auto grid gap-1.5 pt-6 text-sm">
+          {pages.map((s) => (
+            <div key={s.step} className="flex justify-between gap-3">
+              <dt className="text-muted">Page {s.step}</dt>
+              <dd className="font-medium tabular-nums">
+                {formatDuration(s.avgSeconds)}
+              </dd>
+            </div>
+          ))}
+        </dl>
       )}
-    </div>
+    </Shop>
   );
 }
 
-function QuestionAnalyticsCard({
-  q,
-}: {
-  q: AnalyticsSummary["questions"][number];
-}) {
-  const total = q.answeredCount + q.emptyCount;
-  const answeredRate = total ? Math.round((q.answeredCount / total) * 100) : 0;
+const times = (n: number, one: string, many: string) =>
+  `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+
+function SlowSpots({ insights }: { insights: InteractionInsights }) {
+  const { mostInteractedField, mostErroredField, worstStep } = insights;
+  const spots = [
+    mostErroredField && {
+      title: mostErroredField.label,
+      note: `Gets the most mistakes: ${mostErroredField.count.toLocaleString("en-US")}`,
+    },
+    mostInteractedField && {
+      title: mostInteractedField.label,
+      note: `Touched the most: ${times(mostInteractedField.count, "time", "times")}`,
+    },
+    worstStep && {
+      title: `Page ${worstStep.step}`,
+      note: `${times(worstStep.dropOffs, "person", "people")} left here`,
+    },
+  ].filter((spot) => spot !== null);
 
   return (
-    <div className="rounded-xl border border-border/60 bg-card p-5 shadow-xs">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-medium leading-snug tracking-tightish">
-          {q.label}
-        </h3>
-        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-          {q.type.replace(/_/g, " ")}
-        </span>
-      </div>
-      <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
-        <span>{q.answeredCount.toLocaleString()} answered</span>
-        <span className="text-muted-foreground/40">·</span>
-        <span>{q.emptyCount.toLocaleString()} empty</span>
-        <span className="text-muted-foreground/40">·</span>
-        <span>{answeredRate}% rate</span>
-      </div>
-      <div className="mt-4">
-        {q.choiceDistribution && q.choiceDistribution.length > 0 && (
-          <ChoiceDistributionChart data={q.choiceDistribution} />
-        )}
-        {typeof q.ratingAverage === "number" && (
-          <div className="rounded-lg bg-muted/50 px-4 py-6 text-center">
-            <div className="text-3xl font-semibold tabular-nums tracking-tightish">
-              {q.ratingAverage.toFixed(1)}
-            </div>
-            <div className="mt-1 text-[11px] uppercase tracking-wider text-muted-foreground">
-              Average rating
-            </div>
-          </div>
-        )}
-        {typeof q.npsScore === "number" && q.npsBreakdown && (
-          <div className="space-y-3 rounded-lg bg-muted/50 p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                NPS Score
-              </span>
-              <span
-                className={cn(
-                  "text-2xl font-semibold tabular-nums tracking-tightish",
-                  q.npsScore >= 50 && "text-success",
-                  q.npsScore < 0 && "text-destructive",
-                )}
-              >
-                {q.npsScore}
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 text-center text-xs">
-              <NpsCell
-                label="Promoters"
-                value={q.npsBreakdown.promoters}
-                color="bg-emerald-500"
-              />
-              <NpsCell
-                label="Passives"
-                value={q.npsBreakdown.passives}
-                color="bg-amber-500"
-              />
-              <NpsCell
-                label="Detractors"
-                value={q.npsBreakdown.detractors}
-                color="bg-red-500"
-              />
-            </div>
-          </div>
-        )}
-
-        {q.recentAnswers && q.recentAnswers.length > 0 && (
-          <div className="space-y-2">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">
-              Recent answers
-            </div>
-            <ul className="space-y-1.5">
-              {q.recentAnswers.map((a, i) => (
-                <li
-                  key={i}
-                  className="rounded-md border border-border/60 bg-background px-3 py-2 text-sm leading-relaxed"
-                >
-                  {truncate(a, 200)}
-                </li>
-              ))}
-            </ul>
-            {q.topWords && q.topWords.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {q.topWords.map((w) => (
-                  <span
-                    key={w.word}
-                    className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
-                  >
-                    {w.word}{" "}
-                    <span className="text-muted-foreground/60 tabular-nums">
-                      ×{w.count}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {!q.choiceDistribution &&
-          q.ratingAverage === undefined &&
-          q.npsScore === undefined &&
-          (!q.recentAnswers || q.recentAnswers.length === 0) && (
-            <div className="rounded-lg bg-muted/50 px-4 py-5 text-center text-xs text-muted-foreground">
-              {q.answeredCount} responses captured
-            </div>
-          )}
-      </div>
-    </div>
-  );
-}
-
-function NpsCell({
-  label,
-  value,
-  color,
-}: {
-  label: string;
-  value: number;
-  color: string;
-}) {
-  return (
-    <div className="rounded-md border border-border/60 bg-background p-2.5">
-      <div className={cn("mx-auto h-1 w-6 rounded-full", color)} />
-      <div className="mt-1.5 text-base font-semibold tabular-nums">
-        {value}
-      </div>
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-        {label}
-      </div>
-    </div>
+    <Card title="Where they slow down">
+      {spots.length === 0 ? (
+        <p className="text-sm text-muted">Nothing stands out yet.</p>
+      ) : (
+        <ul className="grid gap-4">
+          {spots.map((spot) => (
+            <li key={spot.note} className="min-w-0">
+              <p className="font-medium wrap-anywhere">{spot.title}</p>
+              <p className="mt-0.5 text-sm text-muted">{spot.note}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }

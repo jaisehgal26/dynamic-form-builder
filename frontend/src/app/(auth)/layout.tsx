@@ -1,4 +1,4 @@
-import { AuthShowcase } from "@/components/auth/auth-showcase";
+import { HangingPage } from "@/components/shop/shop";
 
 export default function AuthLayout({
   children,
@@ -6,9 +6,8 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <AuthShowcase />
-      {children}
-    </div>
+    <main>
+      <HangingPage>{children}</HangingPage>
+    </main>
   );
 }

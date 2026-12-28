@@ -4,16 +4,11 @@ import { Plus, Trash2 } from "lucide-react";
 import { useBuilderStore } from "@/stores/use-builder-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import type { FormFieldDef, LogicOperator } from "@/types/form";
 import { generateFieldId } from "@/lib/slug";
+
+type LogicAction = FormFieldDef["logic"][number]["action"];
 
 const OPERATORS: { value: LogicOperator; label: string; needsValue: boolean }[] = [
   { value: "equals", label: "equals", needsValue: true },
@@ -67,107 +62,78 @@ export function LogicEditor({ field }: { field: FormFieldDef }) {
 
   if (otherFields.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-border/70 bg-muted/30 p-6 text-center text-sm text-muted-foreground">
-        Add another input field first to configure logic.
-      </div>
+      <p className="text-sm text-muted">
+        A rule looks at another question. Add one first.
+      </p>
     );
   }
 
+  const actions: { value: LogicAction; label: string }[] = [
+    { value: "show", label: "show this question" },
+    { value: "hide", label: "hide this question" },
+    ...(settings.multiStep
+      ? [{ value: "go_to_step" as const, label: "go to page" }]
+      : []),
+    { value: "end_form", label: "end the form" },
+  ];
+
   return (
-    <div className="space-y-3">
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Show, hide, or jump to a step based on previous answers.
+    <div className="grid gap-3">
+      <p className="text-sm text-muted">
+        Show or hide this question, or jump ahead, depending on an earlier
+        answer.{field.logic.length === 0 && " No rules yet."}
       </p>
-      {field.logic.length === 0 && (
-        <div className="rounded-lg border border-dashed border-border/70 bg-muted/30 p-6 text-center text-sm text-muted-foreground">
-          No rules yet.
-        </div>
-      )}
       {field.logic.map((rule) => {
         const op = OPERATORS.find((o) => o.value === rule.operator);
         return (
-          <div
-            key={rule.id}
-            className="space-y-2 rounded-lg border border-border/60 bg-background p-3"
-          >
-            <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              <span>If</span>
+          <div key={rule.id} className="card gap-2 p-3">
+            <div className="flex items-center justify-between pl-1 text-sm font-medium">
+              If
               <Button
-                size="icon-sm"
-                variant="ghost"
+                size="xs"
+                icon
+                variant="ghost-danger"
                 onClick={() => removeRule(rule.id)}
                 aria-label="Remove rule"
-                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 />
               </Button>
             </div>
             <Select
+              aria-label="Question"
+              placeholder="Choose a question"
               value={rule.sourceFieldId}
+              options={otherFields.map((f) => ({
+                value: f.id,
+                label: f.label || "Untitled",
+              }))}
               onValueChange={(v) => updateRule(rule.id, { sourceFieldId: v })}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Choose field" />
-              </SelectTrigger>
-              <SelectContent>
-                {otherFields.map((f) => (
-                  <SelectItem key={f.id} value={f.id}>
-                    {f.label || "Untitled"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
             <Select
+              aria-label="Condition"
               value={rule.operator}
-              onValueChange={(v) =>
-                updateRule(rule.id, { operator: v as LogicOperator })
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {OPERATORS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              options={OPERATORS}
+              onValueChange={(operator) => updateRule(rule.id, { operator })}
+            />
             {op?.needsValue && (
-              <Input
-                placeholder="Value"
+              <RuleValue
+                source={fields.find((f) => f.id === rule.sourceFieldId)}
                 value={String(rule.value ?? "")}
-                onChange={(e) => updateRule(rule.id, { value: e.target.value })}
+                onValueChange={(value) => updateRule(rule.id, { value })}
               />
             )}
-            <Label className="block pt-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Then
-            </Label>
+            <div className="mt-1 pl-1 text-sm font-medium">Then</div>
             <Select
+              aria-label="Action"
               value={rule.action}
-              onValueChange={(v) =>
-                updateRule(rule.id, {
-                  action: v as "show" | "hide" | "go_to_step" | "end_form",
-                })
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="show">show this field</SelectItem>
-                <SelectItem value="hide">hide this field</SelectItem>
-                {settings.multiStep && (
-                  <SelectItem value="go_to_step">go to step</SelectItem>
-                )}
-                <SelectItem value="end_form">end the form</SelectItem>
-              </SelectContent>
-            </Select>
+              options={actions}
+              onValueChange={(action) => updateRule(rule.id, { action })}
+            />
             {rule.action === "go_to_step" && (
               <Input
                 type="number"
                 min={1}
+                aria-label="Page number"
                 value={rule.targetStep ?? ""}
                 onChange={(e) =>
                   updateRule(rule.id, {
@@ -176,21 +142,51 @@ export function LogicEditor({ field }: { field: FormFieldDef }) {
                       : undefined,
                   })
                 }
-                placeholder="Target step number"
+                placeholder="Page number"
               />
             )}
           </div>
         );
       })}
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={addRule}
-        className="w-full justify-start text-muted-foreground hover:text-foreground"
-      >
-        <Plus className="h-3.5 w-3.5" />
+      <Button size="sm" className="justify-self-start" onClick={addRule}>
+        <Plus />
         Add rule
       </Button>
     </div>
+  );
+}
+
+/** A choice question is compared with one of its options, and anything else with typed text. */
+function RuleValue({
+  source,
+  value,
+  onValueChange,
+}: {
+  source: FormFieldDef | undefined;
+  value: string;
+  onValueChange: (value: string) => void;
+}) {
+  const options = source?.config.options ?? [];
+  if (options.length === 0) {
+    return (
+      <Input
+        placeholder="Value"
+        aria-label="Value"
+        value={value}
+        onChange={(e) => onValueChange(e.target.value)}
+      />
+    );
+  }
+  const known = options.some((o) => o.value === value);
+  return (
+    <Select
+      aria-label="Value"
+      placeholder="Choose an answer"
+      value={value}
+      options={
+        known || !value ? options : [...options, { value, label: value }]
+      }
+      onValueChange={onValueChange}
+    />
   );
 }

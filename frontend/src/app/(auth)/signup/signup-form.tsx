@@ -3,11 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { toast } from "@/lib/toast";
 
 export default function SignupForm() {
   const router = useRouter();
@@ -38,22 +37,18 @@ export default function SignupForm() {
   };
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="name">Name</Label>
+    <form onSubmit={onSubmit} className="grid gap-4">
+      <Field label="Name">
         <Input
-          id="name"
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Jane Doe"
           autoComplete="name"
         />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+      </Field>
+      <Field label="Email">
         <Input
-          id="email"
           type="email"
           required
           value={email}
@@ -61,11 +56,9 @@ export default function SignupForm() {
           placeholder="you@company.com"
           autoComplete="email"
         />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
+      </Field>
+      <Field label="Password" hint="At least 8 characters.">
         <Input
-          id="password"
           type="password"
           required
           minLength={8}
@@ -73,15 +66,18 @@ export default function SignupForm() {
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="new-password"
         />
-        <p className="text-xs text-muted-foreground">At least 8 characters.</p>
-      </div>
-      <Button type="submit" className="w-full" disabled={loading}>
-        {loading && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+      </Field>
+      <Button
+        type="submit"
+        variant="primary"
+        className="mt-2"
+        loading={loading}
+      >
         Create account
       </Button>
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="mt-2 text-center text-sm text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="text-foreground underline-offset-4 hover:underline">
+        <Link href="/login" className="link">
           Log in
         </Link>
       </p>

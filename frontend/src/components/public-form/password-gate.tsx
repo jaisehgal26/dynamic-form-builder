@@ -2,10 +2,12 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Loader2 } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { brandColor } from "@/lib/brand-color";
 
 interface PasswordGateProps {
   slug: string;
@@ -49,44 +51,38 @@ export function PasswordGate({
   };
 
   return (
-    <div className="rounded-2xl border border-border/70 bg-card p-8 shadow-sm sm:p-10">
-      <div className="flex flex-col items-center text-center">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <Lock className="h-5 w-5" />
-        </div>
-        <h1 className="text-xl font-semibold tracking-tightish">{title}</h1>
-        <p className="mx-auto mt-2 max-w-md text-pretty text-sm leading-relaxed text-muted-foreground">
-          {description ||
-            "This form is password-protected. Enter the password to continue."}
-        </p>
-      </div>
-      <form onSubmit={onSubmit} className="mt-8 space-y-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="form-password">Password</Label>
+    <div className="card p-6 sm:p-10" style={brandColor(primaryColor)}>
+      <EmptyState
+        className="p-0"
+        heading="h1"
+        icon={Lock}
+        title={title}
+        description={
+          description ||
+          "This form is password-protected. Enter the password to continue."
+        }
+      />
+      <form onSubmit={onSubmit} className="mt-3 grid gap-4">
+        <Field label="Password" error={error}>
           <Input
-            id="form-password"
             type="password"
+            size="lg"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoFocus
             required
+            aria-invalid={!!error || undefined}
             placeholder="Enter password"
-            className="h-11 text-base"
           />
-        </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        </Field>
         <Button
           type="submit"
-          disabled={loading || !password}
-          className="w-full"
+          variant="primary"
           size="lg"
-          style={
-            primaryColor
-              ? { backgroundColor: primaryColor, color: "#fff" }
-              : undefined
-          }
+          disabled={!password}
+          loading={loading}
         >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Continue"}
+          Continue
         </Button>
       </form>
     </div>

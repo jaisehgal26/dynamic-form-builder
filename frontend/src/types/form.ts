@@ -153,14 +153,14 @@ export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   phone: "Phone",
   number: "Number",
   date: "Date",
-  single_choice: "Single choice",
-  multiple_choice: "Multiple choice",
+  single_choice: "Pick one",
+  multiple_choice: "Pick some",
   dropdown: "Dropdown",
   rating: "Rating",
-  nps: "NPS",
+  nps: "Score",
   file_upload: "File upload",
-  section_heading: "Section heading",
-  page_break: "Page break",
+  section_heading: "Heading",
+  page_break: "New page",
 };
 
 export interface FormSummary {
@@ -174,6 +174,10 @@ export interface FormSummary {
   publishedAt: number | null;
   responseCount: number;
   viewCount: number;
+  /** The form's own color, and enough of it to draw a small sheet. */
+  color: string;
+  questionCount: number;
+  firstQuestions: { type: FieldType; label: string }[];
 }
 
 export interface PublicFormPayload {

@@ -1,16 +1,10 @@
 "use client";
 
 import * as React from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Loader2,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { FieldRenderer } from "./field-renderer";
 import type {
   FormFieldDef,
@@ -22,12 +16,12 @@ import {
   isFieldVisible,
   nextStep,
 } from "@/lib/form-helpers";
-import { cn } from "@/lib/utils";
+import { brandColor } from "@/lib/brand-color";
 
 interface PublicFormRendererProps {
   form: PublicFormPayload;
   preview?: boolean;
-  /** Use app card surface (dark/light) instead of form theme background. */
+  /** Follow the app (light or dark) instead of the form's own background. */
   inheritSurface?: boolean;
 }
 
@@ -360,12 +354,25 @@ export function PublicFormRenderer({ form, preview, inheritSurface }: PublicForm
     }
   };
 
+  // The creator picks the colors for a light page, so the form stays light too.
+  const surface = {
+    ...brandColor(form.theme.primaryColor),
+    ...(!inheritSurface && { background: form.theme.backgroundColor }),
+  };
+
   if (done) {
     return (
-      <ThankYouScreen
-        message={form.settings.thankYouMessage}
-        primaryColor={form.theme.primaryColor}
-      />
+      <div
+        className="card"
+        data-mode={inheritSurface ? undefined : "light"}
+        style={surface}
+      >
+        <EmptyState
+          icon={Check}
+          title="Thanks!"
+          description={form.settings.thankYouMessage}
+        />
+      </div>
     );
   }
 
@@ -373,48 +380,44 @@ export function PublicFormRenderer({ form, preview, inheritSurface }: PublicForm
 
   return (
     <div
-      className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm sm:p-9"
-      style={
-        inheritSurface
-          ? undefined
-          : { backgroundColor: form.theme.backgroundColor }
-      }
+      className="card gap-0 p-6 sm:p-9"
+      data-mode={inheritSurface ? undefined : "light"}
+      style={surface}
     >
       {useMultiStep && form.settings.showProgressBar && (
-        <div className="mb-6 space-y-1.5">
-          <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
+        <div className="mb-6 grid gap-2">
+          <div className="flex items-center justify-between text-sm text-muted tabular-nums">
             <span>
               Step {stepIndex + 1} of {stepKeys.length}
             </span>
             <span>{progress}%</span>
           </div>
-          <Progress value={progress} className="h-1" />
+          <progress
+            className="progress sm"
+            value={progress}
+            max={100}
+            aria-label="Progress"
+          />
         </div>
       )}
 
       {stepIndex === 0 && (
-        <div className="mb-7 space-y-2">
-          <h1 className="text-balance text-2xl font-semibold tracking-tightish sm:text-3xl">
+        <div className="mb-7 grid gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             {title}
           </h1>
-          {description && (
-            <p className="text-pretty text-sm leading-relaxed text-muted-foreground">
-              {description}
-            </p>
-          )}
+          {description && <p className="text-pretty text-muted">{description}</p>}
         </div>
       )}
 
-      <div key={currentStep} className="space-y-6 animate-fade-in">
+      <div key={currentStep} className="grid gap-7">
         {visibleFields.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            This step has no visible fields.
-          </p>
+          <p className="text-sm text-muted">This step has no visible fields.</p>
         ) : (
           visibleFields.map((field) => (
-            <div key={field.id} className="space-y-1">
-              {numbering.has(field.id) && field.type !== "section_heading" && (
-                <div className="text-[11px] font-medium tabular-nums tracking-wider text-muted-foreground/70">
+            <div key={field.id} className="grid min-w-0 gap-1">
+              {numbering.has(field.id) && (
+                <div className="text-sm text-muted tabular-nums">
                   Question {numbering.get(field.id)}
                 </div>
               )}
@@ -425,102 +428,73 @@ export function PublicFormRenderer({ form, preview, inheritSurface }: PublicForm
                 onFocus={() => onFieldFocus(field.id)}
                 onBlur={() => onFieldBlur(field.id)}
                 error={errors[field.id]}
-                primaryColor={form.theme.primaryColor}
               />
             </div>
           ))
         )}
 
         {form.collectEmail && isFinalStep && (
-          <div className="space-y-2">
-            <Label htmlFor="ff-respondent-email" className="text-base font-medium">
+          <div className="grid gap-2">
+            <label htmlFor="ff-respondent-email" className="font-medium">
               Your email
-              <span className="ml-1 text-destructive">*</span>
-            </Label>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              We'll use this only to follow up on your response.
+              <span className="ml-1 text-danger-text" aria-hidden>
+                *
+              </span>
+            </label>
+            <p className="-mt-1 text-sm text-muted">
+              We&apos;ll use this only to follow up on your response.
             </p>
             <Input
               id="ff-respondent-email"
               type="email"
+              size="lg"
               value={respondentEmail}
               onChange={(e) => setRespondentEmail(e.target.value)}
               placeholder="you@example.com"
-              className="h-11 text-base"
+              aria-invalid={!!errors["__email"] || undefined}
               required
             />
             {errors["__email"] && (
-              <p className="text-sm text-destructive">{errors["__email"]}</p>
+              <p className="text-sm text-danger-text" role="alert">
+                {errors["__email"]}
+              </p>
             )}
           </div>
         )}
       </div>
 
       {submitError && (
-        <p className="mt-4 text-sm text-destructive">{submitError}</p>
+        <p className="mt-4 text-sm text-danger-text" role="alert">
+          {submitError}
+        </p>
       )}
 
-      <div className="mt-8 flex items-center justify-between gap-3 pt-1">
+      <div className="mt-9 flex items-center justify-between gap-3">
         {useMultiStep && path.length > 1 ? (
-          <Button
-            variant="ghost"
-            onClick={handleBack}
-            disabled={submitting}
-            className="text-muted-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
+          <Button variant="ghost" onClick={handleBack} disabled={submitting}>
+            <ArrowLeft />
             Back
           </Button>
         ) : (
           <span />
         )}
         <Button
-          onClick={handleNext}
-          disabled={submitting || form.fields.length === 0}
+          variant="primary"
           size="lg"
-          style={{
-            backgroundColor: form.theme.primaryColor,
-            color: "#fff",
-          }}
+          onClick={handleNext}
+          disabled={form.fields.length === 0}
+          loading={submitting}
         >
-          {submitting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : isFinalStep ? (
+          {isFinalStep ? (
             submitText
           ) : (
             <>
               Next
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight />
             </>
           )}
         </Button>
       </div>
-    </div>
-  );
-}
-
-function ThankYouScreen({
-  message,
-  primaryColor,
-}: {
-  message: string;
-  primaryColor?: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-border/70 bg-card p-12 text-center shadow-sm animate-scale-in">
-      <div
-        className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full"
-        style={{
-          backgroundColor: primaryColor ?? "hsl(var(--primary))",
-          color: "#fff",
-        }}
-      >
-        <Check className="h-5 w-5" />
-      </div>
-      <h2 className="text-xl font-semibold tracking-tightish">Thanks!</h2>
-      <p className="mx-auto mt-2 max-w-md text-pretty text-sm leading-relaxed text-muted-foreground">
-        {message}
-      </p>
     </div>
   );
 }

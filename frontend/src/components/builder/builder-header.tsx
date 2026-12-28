@@ -1,45 +1,46 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   ArrowLeft,
-  BarChart3,
   Check,
   CloudOff,
   Code2,
-  ExternalLink,
-  Eye,
   EyeOff,
   FileJson,
-  FileText,
   Link2,
-  Loader2,
+  MoreVertical,
+  Play,
+  Printer,
   Redo2,
   Undo2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { cn, formatRelative } from "@/lib/utils";
+import { Logo } from "@/components/brand/logo";
+import { AccountMenu } from "@/components/layout/account-menu";
+import { Button, buttonClass } from "@/components/ui/button";
+import { Dropdown, MenuDivider, MenuItem } from "@/components/ui/dropdown";
+import { Spinner } from "@/components/ui/loading";
+import { Tabs } from "@/components/ui/tabs";
+import type { View } from "@/lib/form-views";
+import { formatRelative } from "@/lib/utils";
 
-export type BuilderTab = "questions" | "responses" | "settings";
-export type BuilderOverlay = "preview" | "analytics" | null;
+export type AutosaveState = {
+  status: "idle" | "saving" | "saved" | "error";
+  lastSavedAt: number | null;
+  isDirty: boolean;
+};
 
 interface BuilderHeaderProps {
   title: string;
   onTitleChange: (value: string) => void;
-  status: "draft" | "published" | "archived";
-  tab: BuilderTab;
-  onTabChange: (tab: BuilderTab) => void;
-  overlay: BuilderOverlay;
-  onOverlayChange: (overlay: BuilderOverlay) => void;
-  autosaveStatus: "idle" | "saving" | "saved" | "error";
-  lastSavedAt: number | null;
-  isDirty: boolean;
+  published: boolean;
+  view: View;
+  onViewChange: (view: View) => void;
+  answerCount: number;
+  trying: boolean;
+  onTryingChange: (trying: boolean) => void;
+  autosave: AutosaveState;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -47,260 +48,153 @@ interface BuilderHeaderProps {
   onShare: () => void;
   onEmbed: () => void;
   onSchema: () => void;
-  publishing: boolean;
   onPublish: () => void;
   onUnpublish: () => void;
 }
 
-export function BuilderHeader({
-  title,
-  onTitleChange,
-  status,
-  tab,
-  onTabChange,
-  overlay,
-  onOverlayChange,
-  autosaveStatus,
-  lastSavedAt,
-  isDirty,
-  canUndo,
-  canRedo,
-  onUndo,
-  onRedo,
-  onShare,
-  onEmbed,
-  onSchema,
-  publishing,
-  onPublish,
-  onUnpublish,
-}: BuilderHeaderProps) {
-  const inOverlay = overlay !== null;
+export function BuilderHeader(props: BuilderHeaderProps) {
+  const { view, trying } = props;
+  const editable = view === "set" || view === "rules" || view === "settings";
 
   return (
-    <header className="shrink-0 border-b border-border/60 bg-background">
-      {/* Top deck — title + actions */}
-      <div className="flex h-12 items-center gap-2 px-3 sm:px-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-          <FileText className="h-4 w-4" />
-        </div>
-
-        <Input
-          value={title}
-          onChange={(e) => onTitleChange(e.target.value)}
-          readOnly={inOverlay}
-          className={cn(
-            "h-8 min-w-0 max-w-[10rem] border-0 bg-transparent px-0 text-sm font-medium shadow-none focus-visible:ring-0 sm:max-w-xs lg:max-w-sm",
-            inOverlay && "cursor-default opacity-90",
-          )}
+    <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 pt-3 pb-3 sm:px-5 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Link
+          href="/dashboard"
+          aria-label="Back to your forms"
+          title="Back to your forms"
+          className="flex shrink-0 items-center gap-1 rounded-field text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          <Logo size={30} />
+        </Link>
+        <input
+          value={props.title}
+          onChange={(e) => props.onTitleChange(e.target.value)}
+          readOnly={trying}
+          aria-label="Form name"
+          className="bare display truncate text-xl"
           placeholder="Untitled form"
         />
+      </div>
 
-        {!inOverlay && (
-          <AutosaveIcon
-            status={autosaveStatus}
-            lastSavedAt={lastSavedAt}
-            isDirty={isDirty}
-          />
+      <div className="flex items-center justify-end gap-1 xl:col-start-3">
+        {!trying && <Autosave {...props.autosave} />}
+        {!trying && editable && (
+          <span className="hidden sm:flex">
+            <Button icon variant="ghost" onClick={props.onUndo} disabled={!props.canUndo} aria-label="Undo">
+              <Undo2 />
+            </Button>
+            <Button icon variant="ghost" onClick={props.onRedo} disabled={!props.canRedo} aria-label="Redo">
+              <Redo2 />
+            </Button>
+          </span>
         )}
-
-        <div className="flex-1" />
-
-        {inOverlay ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 gap-1.5 text-muted-foreground"
-            onClick={() => onOverlayChange(null)}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Back to editor</span>
+        {trying ? (
+          <Button onClick={() => props.onTryingChange(false)}>
+            <ArrowLeft />
+            Back to editor
           </Button>
         ) : (
-          <div className="flex items-center gap-0.5">
-            <ToolbarIcon
-              label="Preview"
-              onClick={() => onOverlayChange("preview")}
+          <>
+            <Button className="mx-1" onClick={() => props.onTryingChange(true)}>
+              <Play />
+              Try it
+            </Button>
+            <Dropdown
+              label="Form menu"
+              place="bottom-end"
+              className="min-w-48!"
+              buttonClassName={buttonClass({ variant: "ghost", icon: true })}
+              button={<MoreVertical />}
             >
-              <Eye className="h-4 w-4" />
-            </ToolbarIcon>
-
-            <div className="mx-0.5 hidden h-5 w-px bg-border/70 sm:block" />
-
-            <div className="hidden items-center sm:flex">
-              <ToolbarIcon label="Undo" onClick={onUndo} disabled={!canUndo}>
-                <Undo2 className="h-4 w-4" />
-              </ToolbarIcon>
-              <ToolbarIcon label="Redo" onClick={onRedo} disabled={!canRedo}>
-                <Redo2 className="h-4 w-4" />
-              </ToolbarIcon>
-            </div>
-
-            <div className="mx-0.5 hidden h-5 w-px bg-border/70 md:block" />
-
-            <ToolbarIcon label="Share link" onClick={onShare}>
-              <Link2 className="h-4 w-4" />
-            </ToolbarIcon>
-            <ToolbarIcon
-              label="Embed"
-              onClick={onEmbed}
-              className="hidden md:inline-flex"
-            >
-              <Code2 className="h-4 w-4" />
-            </ToolbarIcon>
-            <ToolbarIcon
-              label="Schema"
-              onClick={onSchema}
-              className="hidden lg:inline-flex"
-            >
-              <FileJson className="h-4 w-4" />
-            </ToolbarIcon>
-            <ToolbarIcon
-              label="Analytics"
-              onClick={() => onOverlayChange("analytics")}
-              className="hidden md:inline-flex"
-            >
-              <BarChart3 className="h-4 w-4" />
-            </ToolbarIcon>
-
-            <div className="mx-1 hidden h-5 w-px bg-border/70 sm:block" />
-
-            {status === "published" ? (
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-8 gap-1.5"
-                onClick={onUnpublish}
-                disabled={publishing}
-              >
-                {publishing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <EyeOff className="h-3.5 w-3.5" />
-                )}
-                <span className="hidden sm:inline">Unpublish</span>
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                className="h-8 gap-1.5 bg-primary px-3 hover:bg-primary/90"
-                onClick={onPublish}
-                disabled={publishing}
-              >
-                {publishing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <ExternalLink className="h-3.5 w-3.5" />
-                )}
-                Publish
-              </Button>
-            )}
-          </div>
+              {props.published ? (
+                <MenuItem icon={EyeOff} onClick={props.onUnpublish}>
+                  Unpublish
+                </MenuItem>
+              ) : (
+                <MenuItem icon={Printer} onClick={props.onPublish}>
+                  Publish
+                </MenuItem>
+              )}
+              <MenuDivider />
+              <MenuItem icon={Link2} onClick={props.onShare}>
+                Share link
+              </MenuItem>
+              <MenuItem icon={Code2} onClick={props.onEmbed}>
+                Embed
+              </MenuItem>
+              <MenuItem icon={FileJson} onClick={props.onSchema}>
+                Schema
+              </MenuItem>
+            </Dropdown>
+            <span className="hidden sm:block">
+              <AccountMenu />
+            </span>
+          </>
         )}
       </div>
 
-      {/* Bottom deck — centered tabs (hidden in overlay modes) */}
-      {!inOverlay && (
-        <div className="flex h-10 items-center justify-center border-t border-border/40 px-3">
-          <nav className="flex items-center gap-1" aria-label="Form sections">
-            {(
-              [
-                ["questions", "Questions"],
-                ["responses", "Responses"],
-                ["settings", "Settings"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => onTabChange(value)}
-                className={cn(
-                  "relative px-4 py-2 text-sm font-medium transition-colors",
-                  tab === value
-                    ? "text-primary"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {label}
-                {tab === value && (
-                  <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary" />
-                )}
-              </button>
-            ))}
-          </nav>
-        </div>
+      {!trying && (
+        <nav
+          aria-label="Form sections"
+          className="col-span-full min-w-0 justify-self-center xl:col-span-1 xl:col-start-2 xl:row-start-1"
+        >
+          <Tabs
+            label="Form sections"
+            className="max-sm:text-xs [&>.tab]:max-sm:px-2.5! [&>.tab]:max-[23rem]:px-1.5!"
+            value={view}
+            onValueChange={props.onViewChange}
+            tabs={[
+              { value: "set", label: "Set" },
+              { value: "rules", label: "Rules" },
+              {
+                value: "answers",
+                label: (
+                  <>
+                    Answers
+                    {props.answerCount > 0 && (
+                      <span className="max-sm:sr-only"> {props.answerCount.toLocaleString("en-US")}</span>
+                    )}
+                  </>
+                ),
+              },
+              { value: "numbers", label: "Numbers" },
+              { value: "settings", label: "Settings" },
+            ]}
+          />
+        </nav>
       )}
     </header>
   );
 }
 
-function ToolbarIcon({
-  label,
-  onClick,
-  disabled,
-  className,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          onClick={onClick}
-          disabled={disabled}
-          className={cn("h-8 w-8 text-muted-foreground", className)}
-          aria-label={label}
-        >
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-function AutosaveIcon({
-  status,
-  lastSavedAt,
-  isDirty,
-}: {
-  status: "idle" | "saving" | "saved" | "error";
-  lastSavedAt: number | null;
-  isDirty: boolean;
-}) {
-  let icon: React.ReactNode = null;
-  let label = "All changes saved";
-
+/** One word on wide screens and an icon on phones. */
+export function Autosave({ status, lastSavedAt, isDirty }: AutosaveState) {
+  let icon: React.ReactNode;
+  let label: string;
   if (status === "saving") {
-    icon = <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />;
-    label = "Saving…";
+    icon = <Spinner />;
+    label = "Saving";
   } else if (status === "error") {
-    icon = <CloudOff className="h-3 w-3 text-destructive" />;
-    label = "Save failed";
+    icon = <CloudOff className="size-4 text-danger-text" aria-hidden />;
+    label = "Not saved";
   } else if (isDirty) {
-    icon = <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />;
+    icon = <span className="status warning" />;
     label = "Unsaved changes";
   } else if (lastSavedAt) {
-    icon = <Check className="h-3 w-3 text-emerald-500" />;
-    label = `Saved ${formatRelative(lastSavedAt)}`;
+    icon = <Check className="size-4 text-success-text" aria-hidden />;
+    label = "Saved";
+  } else {
+    return null;
   }
-
-  if (!icon) return null;
-
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center">
-          {icon}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <span
+      className="flex items-center gap-1.5 px-1 text-sm whitespace-nowrap text-muted"
+      title={lastSavedAt ? `Saved ${formatRelative(lastSavedAt)}` : undefined}
+    >
+      {icon}
+      <span className="max-md:sr-only">{label}</span>
+    </span>
   );
 }

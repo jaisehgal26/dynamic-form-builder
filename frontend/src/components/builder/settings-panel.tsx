@@ -2,65 +2,58 @@
 
 import * as React from "react";
 import {
-  Eye,
-  Lock,
-  CalendarClock,
   CheckCircle2,
-  Mail,
+  Hash,
+  Lock,
   PaintBucket,
   Settings as SettingsIcon,
-  Hash,
 } from "lucide-react";
 import { useBuilderStore } from "@/stores/use-builder-store";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
+import { ColorField } from "@/components/ui/color-field";
+import { DateTimeInput } from "@/components/ui/date-field";
+import { Field } from "@/components/ui/field";
+import { Input, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 export function SettingsPanel() {
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <SectionCard
-        icon={<SettingsIcon className="h-3.5 w-3.5" />}
+    <div className="mx-auto grid max-w-2xl gap-4">
+      <Card
+        icon={<SettingsIcon />}
         title="General"
         description="Basic behavior of your form."
       >
         <GeneralSection />
-      </SectionCard>
-
-      <SectionCard
-        icon={<Lock className="h-3.5 w-3.5" />}
+      </Card>
+      <Card
+        icon={<Lock />}
         title="Access"
         description="Who can view and submit this form."
       >
         <AccessSection />
-      </SectionCard>
-
-      <SectionCard
-        icon={<Hash className="h-3.5 w-3.5" />}
+      </Card>
+      <Card
+        icon={<Hash />}
         title="Submission"
         description="What happens when someone submits."
       >
         <SubmissionSection />
-      </SectionCard>
-
-      <SectionCard
-        icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+      </Card>
+      <Card
+        icon={<CheckCircle2 />}
         title="After submit"
         description="Customize the post-submission experience."
       >
         <AfterSubmitSection />
-      </SectionCard>
-
-      <SectionCard
-        icon={<PaintBucket className="h-3.5 w-3.5" />}
+      </Card>
+      <Card
+        icon={<PaintBucket />}
         title="Appearance"
         description="Brand colors used on the public form."
       >
         <AppearanceSection />
-      </SectionCard>
+      </Card>
     </div>
   );
 }
@@ -70,158 +63,138 @@ function GeneralSection() {
   const updateSettings = useBuilderStore((s) => s.updateSettings);
 
   return (
-    <div className="space-y-3">
+    <ul className="list plain">
       <SettingRow
         label="Multi-step form"
         description="Break the form into multiple pages."
-      >
-        <Switch
-          checked={settings.multiStep}
-          onCheckedChange={(v) => updateSettings({ multiStep: !!v })}
-        />
-      </SettingRow>
+        checked={settings.multiStep}
+        onCheckedChange={(multiStep) => updateSettings({ multiStep })}
+      />
       <SettingRow
         label="Show progress bar"
         description="Display step progress to respondents."
-      >
-        <Switch
-          checked={settings.showProgressBar}
-          onCheckedChange={(v) => updateSettings({ showProgressBar: !!v })}
-        />
-      </SettingRow>
+        checked={settings.showProgressBar}
+        onCheckedChange={(showProgressBar) =>
+          updateSettings({ showProgressBar })
+        }
+      />
       <SettingRow
         label="Show question numbers"
         description="Display Question 1, 2, 3… above each field."
-      >
-        <Switch
-          checked={!!settings.showQuestionNumbers}
-          onCheckedChange={(v) =>
-            updateSettings({ showQuestionNumbers: !!v })
-          }
-        />
-      </SettingRow>
-    </div>
+        checked={!!settings.showQuestionNumbers}
+        onCheckedChange={(showQuestionNumbers) =>
+          updateSettings({ showQuestionNumbers })
+        }
+      />
+    </ul>
   );
 }
+
+const MIN_PASSWORD = 4;
 
 function AccessSection() {
   const access = useBuilderStore((s) => s.access);
   const updateAccess = useBuilderStore((s) => s.updateAccess);
   const [pwInput, setPwInput] = React.useState("");
-
-  const expiryDate = access.expiresAt
-    ? new Date(access.expiresAt).toISOString().slice(0, 16)
-    : "";
+  // On, but with no password typed yet: the form is still open to everyone.
+  const [choosingPassword, setChoosingPassword] = React.useState(false);
+  const passwordOn =
+    access.hasPassword || !!access.password || choosingPassword;
 
   return (
-    <div className="space-y-3">
+    <ul className="list plain">
       <SettingRow
         label="Password protect"
         description="Require a password before viewing or submitting."
+        checked={passwordOn}
+        onCheckedChange={(v) => {
+          setChoosingPassword(v);
+          if (!v) {
+            updateAccess({
+              password: null,
+              clearPassword: true,
+              hasPassword: false,
+            });
+            setPwInput("");
+          }
+        }}
       >
-        <Switch
-          checked={access.hasPassword || !!access.password}
-          onCheckedChange={(v) => {
-            if (v) {
-              updateAccess({ clearPassword: false });
-            } else {
-              updateAccess({
-                password: null,
-                clearPassword: true,
-                hasPassword: false,
-              });
-              setPwInput("");
+        {passwordOn && (
+          <Field
+            label={
+              access.hasPassword
+                ? "Update password (leave blank to keep current)"
+                : "Set password (min. 4 characters)"
             }
-          }}
-        />
+            hint={
+              access.hasPassword || access.password
+                ? undefined
+                : "The form stays open to everyone until you set one."
+            }
+          >
+            <Input
+              type="password"
+              value={pwInput}
+              placeholder={access.hasPassword ? "••••••" : "Enter a password"}
+              onChange={(e) => {
+                const next = e.target.value;
+                setPwInput(next);
+                // Autosave runs while you type, so a short one is not sent.
+                updateAccess(
+                  next.length >= MIN_PASSWORD
+                    ? { password: next, clearPassword: false }
+                    : { password: null },
+                );
+              }}
+            />
+          </Field>
+        )}
       </SettingRow>
-
-      {(access.hasPassword || !!access.password) && (
-        <div className="space-y-1.5 rounded-lg border border-border/60 bg-background px-3.5 py-3">
-          <Label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="h-3 w-3" />
-            {access.hasPassword
-              ? "Update password (leave blank to keep current)"
-              : "Set password (min. 4 characters)"}
-          </Label>
-          <Input
-            type="password"
-            value={pwInput}
-            placeholder={access.hasPassword ? "••••••" : "Enter a password"}
-            onChange={(e) => {
-              setPwInput(e.target.value);
-              updateAccess({
-                password: e.target.value || null,
-                clearPassword: false,
-              });
-            }}
-          />
-        </div>
-      )}
-
       <SettingRow
         label="Set an expiry date"
         description="Form stops accepting responses after this time."
+        checked={!!access.expiresAt}
+        onCheckedChange={(v) =>
+          updateAccess({
+            expiresAt: v ? Date.now() + 7 * 24 * 60 * 60 * 1000 : null,
+          })
+        }
       >
-        <Switch
-          checked={!!access.expiresAt}
-          onCheckedChange={(v) =>
-            updateAccess({
-              expiresAt: v ? Date.now() + 7 * 24 * 60 * 60 * 1000 : null,
-            })
-          }
-        />
-      </SettingRow>
-      {!!access.expiresAt && (
-        <div className="space-y-1.5 rounded-lg border border-border/60 bg-background px-3.5 py-3">
-          <Label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <CalendarClock className="h-3 w-3" />
+        {!!access.expiresAt && (
+          <div className="grid gap-2 text-sm font-medium">
             Closes at (your local time)
-          </Label>
-          <Input
-            type="datetime-local"
-            value={expiryDate}
-            onChange={(e) => {
-              const v = e.target.value
-                ? new Date(e.target.value).getTime()
-                : null;
-              updateAccess({ expiresAt: v });
-            }}
-          />
-        </div>
-      )}
-
+            <DateTimeInput
+              label="Closes at"
+              value={access.expiresAt}
+              onValueChange={(expiresAt) => updateAccess({ expiresAt })}
+            />
+          </div>
+        )}
+      </SettingRow>
       <SettingRow
         label="Limit total responses"
         description="Stop accepting responses after a maximum is reached."
+        checked={!!access.responseLimit}
+        onCheckedChange={(v) => updateAccess({ responseLimit: v ? 100 : null })}
       >
-        <Switch
-          checked={!!access.responseLimit}
-          onCheckedChange={(v) =>
-            updateAccess({ responseLimit: v ? 100 : null })
-          }
-        />
+        {!!access.responseLimit && (
+          <Field label="Maximum responses">
+            <Input
+              type="number"
+              min={1}
+              value={access.responseLimit ?? ""}
+              onChange={(e) =>
+                updateAccess({
+                  responseLimit: e.target.value
+                    ? Math.max(1, Number(e.target.value))
+                    : null,
+                })
+              }
+            />
+          </Field>
+        )}
       </SettingRow>
-      {!!access.responseLimit && (
-        <div className="space-y-1.5 rounded-lg border border-border/60 bg-background px-3.5 py-3">
-          <Label className="text-xs text-muted-foreground">
-            Maximum responses
-          </Label>
-          <Input
-            type="number"
-            min={1}
-            value={access.responseLimit ?? ""}
-            onChange={(e) =>
-              updateAccess({
-                responseLimit: e.target.value
-                  ? Math.max(1, Number(e.target.value))
-                  : null,
-              })
-            }
-          />
-        </div>
-      )}
-    </div>
+    </ul>
   );
 }
 
@@ -232,29 +205,24 @@ function SubmissionSection() {
   const updateSettings = useBuilderStore((s) => s.updateSettings);
 
   return (
-    <div className="space-y-3">
-      <SettingRow
-        label="Collect respondent email"
-        description="Add an email field automatically before submit."
-      >
-        <Switch
+    <>
+      <ul className="list plain">
+        <SettingRow
+          label="Collect respondent email"
+          description="Add an email field automatically before submit."
           checked={!!access.collectEmail}
-          onCheckedChange={(v) => updateAccess({ collectEmail: !!v })}
+          onCheckedChange={(collectEmail) => updateAccess({ collectEmail })}
         />
-      </SettingRow>
-      <SettingRow
-        label="Allow multiple submissions"
-        description="Let the same person submit more than once."
-      >
-        <Switch
+        <SettingRow
+          label="Allow multiple submissions"
+          description="Let the same person submit more than once."
           checked={settings.allowMultipleSubmissions}
-          onCheckedChange={(v) =>
-            updateSettings({ allowMultipleSubmissions: !!v })
+          onCheckedChange={(allowMultipleSubmissions) =>
+            updateSettings({ allowMultipleSubmissions })
           }
         />
-      </SettingRow>
-      <div className="space-y-1.5">
-        <Label className="text-sm">Submit button text</Label>
+      </ul>
+      <Field label="Submit button text">
         <Input
           placeholder="Submit"
           value={settings.submitButtonText ?? ""}
@@ -262,8 +230,8 @@ function SubmissionSection() {
             updateSettings({ submitButtonText: e.target.value || undefined })
           }
         />
-      </div>
-    </div>
+      </Field>
+    </>
   );
 }
 
@@ -272,19 +240,18 @@ function AfterSubmitSection() {
   const updateSettings = useBuilderStore((s) => s.updateSettings);
 
   return (
-    <div className="space-y-3">
-      <div className="space-y-1.5">
-        <Label className="text-sm">Thank-you message</Label>
+    <div className="mt-1 grid gap-4">
+      <Field label="Thank-you message">
         <Textarea
           value={settings.thankYouMessage}
-          onChange={(e) =>
-            updateSettings({ thankYouMessage: e.target.value })
-          }
+          onChange={(e) => updateSettings({ thankYouMessage: e.target.value })}
           rows={2}
         />
-      </div>
-      <div className="space-y-1.5">
-        <Label className="text-sm">Redirect URL (optional)</Label>
+      </Field>
+      <Field
+        label="Redirect URL (optional)"
+        hint="Send respondents here after submitting. Leave blank to show the thank-you message."
+      >
         <Input
           placeholder="https://example.com/thanks"
           value={settings.redirectUrl ?? ""}
@@ -292,13 +259,8 @@ function AfterSubmitSection() {
             updateSettings({ redirectUrl: e.target.value || undefined })
           }
         />
-        <p className="text-xs text-muted-foreground">
-          Send respondents here after submitting. Leave blank to show the
-          thank-you message.
-        </p>
-      </div>
-      <div className="space-y-1.5">
-        <Label className="text-sm">Closed-form message</Label>
+      </Field>
+      <Field label="Closed-form message">
         <Textarea
           value={settings.closedMessage ?? ""}
           onChange={(e) =>
@@ -307,110 +269,78 @@ function AfterSubmitSection() {
           rows={2}
           placeholder="Shown when the form is expired or has reached its response limit."
         />
-      </div>
+      </Field>
     </div>
   );
 }
+
+const PRIMARY_COLORS = [
+  ["Black", "#0a0a0a"],
+  ["Royal blue", "#1d44b9"],
+  ["Peacock", "#0b6b7c"],
+  ["Emerald", "#0a7c57"],
+  ["Amethyst", "#6a35a8"],
+  ["Wine", "#90173f"],
+  ["Copper", "#a4552a"],
+] as const;
+
+const BACKGROUND_COLORS = [
+  ["White", "#ffffff"],
+  ["Mist", "#f3f5fa"],
+  ["Ivory", "#fbf8f1"],
+  ["Sage", "#f1f6f2"],
+  ["Lilac", "#f6f3fa"],
+  ["Blush", "#fbf3f4"],
+] as const;
 
 function AppearanceSection() {
   const theme = useBuilderStore((s) => s.theme);
   const updateTheme = useBuilderStore((s) => s.updateTheme);
 
   return (
-    <div className="grid grid-cols-2 gap-3">
-      <div className="space-y-1.5">
-        <Label className="text-sm">Primary color</Label>
-        <div className="flex items-center gap-2">
-          <input
-            type="color"
-            value={theme.primaryColor}
-            onChange={(e) => updateTheme({ primaryColor: e.target.value })}
-            className="h-10 w-12 cursor-pointer rounded-md border border-input bg-background"
-          />
-          <Input
-            value={theme.primaryColor}
-            onChange={(e) => updateTheme({ primaryColor: e.target.value })}
-            className="font-mono text-xs"
-          />
-        </div>
-      </div>
-      <div className="space-y-1.5">
-        <Label className="text-sm">Background</Label>
-        <div className="flex items-center gap-2">
-          <input
-            type="color"
-            value={theme.backgroundColor}
-            onChange={(e) =>
-              updateTheme({ backgroundColor: e.target.value })
-            }
-            className="h-10 w-12 cursor-pointer rounded-md border border-input bg-background"
-          />
-          <Input
-            value={theme.backgroundColor}
-            onChange={(e) =>
-              updateTheme({ backgroundColor: e.target.value })
-            }
-            className="font-mono text-xs"
-          />
-        </div>
-      </div>
+    <div className="mt-1 grid gap-6 sm:grid-cols-2">
+      <ColorField
+        label="Primary color"
+        value={theme.primaryColor}
+        colors={PRIMARY_COLORS}
+        onValueChange={(primaryColor) => updateTheme({ primaryColor })}
+      />
+      <ColorField
+        label="Background"
+        value={theme.backgroundColor}
+        colors={BACKGROUND_COLORS}
+        onValueChange={(backgroundColor) => updateTheme({ backgroundColor })}
+      />
     </div>
   );
 }
 
-function SectionCard({
-  icon,
-  title,
-  description,
-  children,
-}: {
-  icon?: React.ReactNode;
-  title: string;
-  description?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-xl border border-border/70 bg-card p-6 shadow-xs">
-      <div className="mb-5 flex items-center gap-2">
-        {icon && (
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-muted text-muted-foreground">
-            {icon}
-          </span>
-        )}
-        <div>
-          <h3 className="text-sm font-medium tracking-tightish">{title}</h3>
-          {description && (
-            <p className="text-xs text-muted-foreground">{description}</p>
-          )}
-        </div>
-      </div>
-      {children}
-    </section>
-  );
-}
-
+/** One switch, and the extra controls it turns on. */
 function SettingRow({
   label,
   description,
+  checked,
+  onCheckedChange,
   children,
 }: {
   label: string;
   description: string;
-  children: React.ReactNode;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  children?: React.ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-background px-3.5 py-2.5",
-      )}
-    >
-      <div className="min-w-0">
-        <div className="text-sm font-medium">{label}</div>
-        <div className="text-xs leading-relaxed text-muted-foreground">
-          {description}
-        </div>
+    <li>
+      <div className="grid min-w-0 flex-1 gap-3">
+        <label className="flex cursor-pointer items-center justify-between gap-4">
+          <span className="min-w-0">
+            <span className="block font-medium">{label}</span>
+            <span className="block text-muted">{description}</span>
+          </span>
+          <Switch checked={checked} onCheckedChange={onCheckedChange} />
+        </label>
+        {children}
       </div>
-      {children}
-    </div>
+    </li>
   );
 }

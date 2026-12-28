@@ -27,9 +27,7 @@ function systemPrefersDark(): boolean {
 function applyToRoot(resolved: ResolvedTheme) {
   if (typeof document === "undefined") return;
   if (isPublicFormPath()) return; // never touch public form pages
-  const root = document.documentElement;
-  root.classList.toggle("dark", resolved === "dark");
-  root.style.colorScheme = resolved;
+  document.documentElement.dataset.mode = resolved;
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

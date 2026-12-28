@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { createPageMetadata } from "@/lib/seo";
-import { DashboardChromeProvider } from "@/components/layout/dashboard-chrome";
+import { UserProvider } from "@/components/layout/user-context";
 
 export const metadata: Metadata = {
   ...createPageMetadata({
-    title: "Dashboard",
-    description: "Manage your forms, responses, and analytics in FormForge.",
+    title: "Your forms",
+    description: "Your forms, their answers and their numbers in FormForge.",
     path: "/dashboard",
     noIndex: true,
   }),
@@ -22,8 +22,8 @@ export default async function DashboardLayout({
   if (!session) redirect("/login");
 
   return (
-    <DashboardChromeProvider user={{ name: session.name, email: session.email }}>
+    <UserProvider user={{ name: session.name, email: session.email }}>
       {children}
-    </DashboardChromeProvider>
+    </UserProvider>
   );
 }

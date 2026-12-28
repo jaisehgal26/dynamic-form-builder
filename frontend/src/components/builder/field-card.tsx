@@ -3,285 +3,132 @@
 import * as React from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-  Copy,
-  GitBranch,
-  GripHorizontal,
-  MoreVertical,
-  Plus,
-  ShieldCheck,
-  Trash2,
-} from "lucide-react";
+import { ChevronDown, Copy, GripVertical, Pencil, Plus, Star, Trash2, X } from "lucide-react";
 import { useBuilderStore } from "@/stores/use-builder-store";
 import {
   CHOICE_FIELD_TYPES,
-  FIELD_TYPES,
-  FIELD_TYPE_LABELS,
   type FieldType,
   type FormFieldDef,
 } from "@/types/form";
-import { createDefaultField } from "@/lib/form-helpers";
+import { describeRule } from "@/lib/describe-logic";
 import { generateFieldId } from "@/lib/slug";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { FieldIcon } from "./field-icons";
-import { FieldAdvancedPanel } from "./field-advanced-panel";
 import { cn } from "@/lib/utils";
+import { AutoGrowTextarea } from "./auto-grow-textarea";
 
 interface FieldCardProps {
   field: FormFieldDef;
-  index: number;
   selected: boolean;
+  /** Which page starts here, for a page break. */
+  page: number;
+  /** Opens the editor where it is not already beside the sheet. */
+  onEdit?: () => void;
 }
 
-export function FieldCard({ field, index, selected }: FieldCardProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: field.id });
+/** One question on the sheet. Its words are edited in place. */
+export function FieldCard({ field, selected, page, onEdit }: FieldCardProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id: field.id });
 
+  const fields = useBuilderStore((s) => s.fields);
   const selectField = useBuilderStore((s) => s.selectField);
   const updateField = useBuilderStore((s) => s.updateField);
   const duplicateField = useBuilderStore((s) => s.duplicateField);
   const deleteField = useBuilderStore((s) => s.deleteField);
 
-  const [advancedTab, setAdvancedTab] = React.useState<"logic" | "rules" | null>(
-    null,
-  );
-
-  React.useEffect(() => {
-    if (!selected) setAdvancedTab(null);
-  }, [selected]);
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
-  const isLayout =
-    field.type === "section_heading" || field.type === "page_break";
+  const isLayout = field.type === "section_heading" || field.type === "page_break";
   const isChoice = (CHOICE_FIELD_TYPES as FieldType[]).includes(field.type);
-
-  const handleTypeChange = (type: FieldType) => {
-    const defaults = createDefaultField(type, index, field.step);
-    updateField(field.id, {
-      type,
-      config: defaults.config,
-      placeholder: defaults.placeholder,
-      validation: defaults.validation,
-      label: field.label || defaults.label,
-    });
+  const select = () => {
+    if (!selected) selectField(field.id);
   };
-
-  const handleSelect = () => selectField(field.id);
 
   return (
     <div
       ref={setNodeRef}
-      style={style}
-      onMouseDown={handleSelect}
+      data-field={field.id}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      onMouseDown={select}
+      onFocus={select}
       className={cn(
-        "group flex overflow-hidden rounded-lg border bg-card shadow-sm transition-all",
-        selected
-          ? "border-border/60 shadow-md"
-          : "border-border/50 hover:border-border hover:shadow-md",
-        isDragging && "opacity-60",
+        "group relative rounded-field px-3 py-3 ring-inset sm:px-4",
+        selected ? "bg-primary/5 ring-2 ring-primary-text" : "hover:bg-hover",
+        isDragging && "z-1 opacity-60",
       )}
     >
-      {/* Google Forms–style left accent when selected */}
       <div
         className={cn(
-          "w-1.5 shrink-0 transition-colors",
-          selected ? "bg-primary" : "bg-transparent",
+          "absolute -top-3.5 right-2 z-2 flex rounded-full bg-raised p-0.5 shadow-[0_0_0_1px_var(--ui-edge)] transition-opacity",
+          selected
+            ? "pointer-coarse:-top-9"
+            : "opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:bg-transparent pointer-coarse:text-muted pointer-coarse:opacity-100 pointer-coarse:shadow-none",
         )}
-        aria-hidden
-      />
-
-      <div className="relative min-w-0 flex-1 px-5 pb-4 pt-2 sm:px-6">
-        <button
-          type="button"
-          className="absolute left-1/2 top-1.5 -translate-x-1/2 cursor-grab touch-none rounded p-1 text-muted-foreground/50 opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100 active:cursor-grabbing"
+      >
+        <Button
+          size="xs"
+          icon
+          variant="ghost"
+          className="cursor-grab touch-none active:cursor-grabbing"
           {...attributes}
           {...listeners}
-          onClick={(e) => e.stopPropagation()}
           aria-label="Drag to reorder"
         >
-          <GripHorizontal className="h-4 w-4" />
-        </button>
-
-        {!isLayout && (
-          <div
-            className="absolute right-4 top-3 w-[11rem]"
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <Select value={field.type} onValueChange={handleTypeChange}>
-              <SelectTrigger className="h-8 border-0 bg-muted/50 text-xs shadow-none">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {FIELD_TYPES.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    <span className="flex items-center gap-2">
-                      <FieldIcon type={type} className="h-3.5 w-3.5" />
-                      {FIELD_TYPE_LABELS[type]}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-
-        <div className="pt-8">
-          {field.type === "page_break" ? (
-            <div className="flex items-center gap-3 py-4 text-sm text-muted-foreground">
-              <span className="h-px flex-1 bg-border" />
-              <span>Page break — Step {field.step + 1}</span>
-              <span className="h-px flex-1 bg-border" />
-            </div>
-          ) : (
-            <>
-              <AutoGrowTextarea
-                value={field.label}
-                onChange={(v) =>
-                  updateField(field.id, { label: v || "Untitled question" })
-                }
-                onFocus={handleSelect}
-                placeholder="Question"
-                className={cn(
-                  "w-full resize-none border-0 border-b border-transparent bg-transparent p-0 pb-1 text-base font-normal outline-none placeholder:text-muted-foreground/50 focus:border-border",
-                  field.type === "section_heading" && "text-xl font-medium",
-                )}
-              />
-              {!isLayout && (
-                <AutoGrowTextarea
-                  value={field.description ?? ""}
-                  onChange={(v) => updateField(field.id, { description: v })}
-                  onFocus={handleSelect}
-                  placeholder="Description (optional)"
-                  className="mt-1 w-full resize-none border-0 bg-transparent p-0 text-sm text-muted-foreground outline-none placeholder:text-muted-foreground/50"
-                />
-              )}
-              {!isLayout && (
-                <div className="mt-4">
-                  {isChoice ? (
-                    <InlineChoiceOptions field={field} />
-                  ) : (
-                    <FieldPreviewControl field={field} />
-                  )}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
+          <GripVertical />
+        </Button>
         {selected && (
-          <div
-            className="mt-4 flex flex-wrap items-center justify-end gap-1 border-t border-border/60 pt-3"
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              onClick={() => duplicateField(field.id)}
-              aria-label="Duplicate question"
-              className="h-9 w-9 text-muted-foreground hover:text-foreground"
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              onClick={() => deleteField(field.id)}
-              aria-label="Delete question"
-              className="h-9 w-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-
-            {!isLayout && (
-              <>
-                <span className="mx-1 hidden h-5 w-px bg-border/70 sm:block" aria-hidden />
-
-                <div className="flex items-center gap-2">
-                  <Label
-                    htmlFor={`required-${field.id}`}
-                    className="text-sm font-normal text-muted-foreground"
-                  >
-                    Required
-                  </Label>
-                  <Switch
-                    id={`required-${field.id}`}
-                    checked={field.required}
-                    onCheckedChange={(checked) =>
-                      updateField(field.id, { required: !!checked })
-                    }
-                  />
-                </div>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-9 w-9 text-muted-foreground"
-                      aria-label="More options"
-                    >
-                      <MoreVertical className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-40">
-                    <DropdownMenuItem
-                      className="gap-2"
-                      onClick={() =>
-                        setAdvancedTab((t) => (t === "logic" ? null : "logic"))
-                      }
-                    >
-                      <GitBranch className="h-3.5 w-3.5" />
-                      Logic
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="gap-2"
-                      onClick={() =>
-                        setAdvancedTab((t) => (t === "rules" ? null : "rules"))
-                      }
-                    >
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                      Rules
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </>
+          <>
+            {onEdit && (
+              <Button size="xs" icon variant="ghost" className="lg:hidden" aria-label="Edit question" onClick={onEdit}>
+                <Pencil />
+              </Button>
             )}
-          </div>
-        )}
-
-        {selected && advancedTab && (
-          <FieldAdvancedPanel fieldId={field.id} tab={advancedTab} />
+            <Button size="xs" icon variant="ghost" aria-label="Duplicate question" onClick={() => duplicateField(field.id)}>
+              <Copy />
+            </Button>
+            <Button size="xs" icon variant="ghost-danger" aria-label="Delete question" onClick={() => deleteField(field.id)}>
+              <Trash2 />
+            </Button>
+          </>
         )}
       </div>
+
+      {field.type === "page_break" ? (
+        <div className="divider text-sm text-muted">Page {page}</div>
+      ) : (
+        <>
+          <div className="flex items-start gap-1">
+            <AutoGrowTextarea
+              value={field.label}
+              onChange={(v) => updateField(field.id, { label: v || "Untitled question" })}
+              placeholder="Question"
+              aria-label="Question"
+              className={cn(
+                "bare",
+                field.type === "section_heading" ? "display text-2xl" : "font-medium",
+              )}
+            />
+            {field.required && (
+              <span className="text-danger-text" title="Must be answered">
+                *
+              </span>
+            )}
+          </div>
+          {!isLayout && (
+            <>
+              {field.description && (
+                <p className="mt-0.5 text-sm wrap-anywhere text-muted">{field.description}</p>
+              )}
+              <div className="mt-2.5">
+                {isChoice ? <InlineChoiceOptions field={field} /> : <PrintedAnswer field={field} />}
+              </div>
+            </>
+          )}
+        </>
+      )}
+      {field.logic.map((rule) => (
+        <p key={rule.id} className="mt-2 text-xs wrap-anywhere text-accent-text">
+          {describeRule(rule, fields)}
+        </p>
+      ))}
     </div>
   );
 }
@@ -289,160 +136,119 @@ export function FieldCard({ field, index, selected }: FieldCardProps) {
 function InlineChoiceOptions({ field }: { field: FormFieldDef }) {
   const updateField = useBuilderStore((s) => s.updateField);
   const options = field.config.options ?? [];
-
-  const update = (next: typeof options) => {
-    updateField(field.id, {
-      config: { ...field.config, options: next },
-    });
-  };
+  const update = (next: typeof options) =>
+    updateField(field.id, { config: { ...field.config, options: next } });
 
   return (
-    <div className="space-y-2">
+    <div className="grid gap-0.5">
       {options.map((opt, idx) => (
-        <div key={opt.id} className="flex items-center gap-2">
-          <span
-            className={cn(
-              "h-4 w-4 shrink-0 border-2 border-muted-foreground/40",
-              field.type === "single_choice" ? "rounded-full" : "rounded-sm",
-            )}
-          />
-          <Input
+        <div key={opt.id} className="flex min-h-8 items-center gap-2.5">
+          {field.type === "dropdown" ? (
+            <span className="w-4 text-center text-xs text-muted tabular-nums" aria-hidden>
+              {idx + 1}
+            </span>
+          ) : (
+            <span
+              className={cn(
+                "size-4 shrink-0 bg-raised ring-[1.5px] ring-edge ring-inset",
+                field.type === "single_choice" ? "rounded-full" : "rounded-sm",
+              )}
+              aria-hidden
+            />
+          )}
+          <input
             value={opt.label}
-            onChange={(e) => {
-              const next = [...options];
-              next[idx] = {
-                ...next[idx],
-                label: e.target.value,
-                value: e.target.value
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, "_")
-                  .replace(/^_|_$/g, "")
-                  .slice(0, 64) || `option_${idx + 1}`,
-              };
-              update(next);
-            }}
-            className="h-8 border-0 border-b border-transparent bg-transparent px-0 shadow-none focus-visible:border-border focus-visible:ring-0"
+            aria-label={`Option ${idx + 1}`}
+            onChange={(e) => update(renameOption(options, idx, e.target.value))}
+            className="bare border-b border-transparent py-1 text-sm focus:border-primary-text"
           />
           <Button
-            size="icon-sm"
-            variant="ghost"
-            className="shrink-0 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100"
+            size="xs"
+            icon
+            variant="ghost-danger"
+            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
             onClick={() => update(options.filter((_, i) => i !== idx))}
             aria-label="Remove option"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <X />
           </Button>
         </div>
       ))}
-      <button
-        type="button"
-        className="flex items-center gap-2 text-sm text-primary hover:underline"
-        onClick={() =>
-          update([
-            ...options,
-            {
-              id: generateFieldId(),
-              label: `Option ${options.length + 1}`,
-              value: `option_${options.length + 1}`,
-            },
-          ])
-        }
+      <Button
+        size="sm"
+        variant="ghost"
+        className="-ml-2.5 justify-self-start text-primary-text"
+        onClick={() => update([...options, newOption(options.length + 1)])}
       >
-        <Plus className="h-3.5 w-3.5" />
+        <Plus />
         Add option
-      </button>
+      </Button>
     </div>
   );
 }
 
-function AutoGrowTextarea({
-  value,
-  onChange,
-  onFocus,
-  placeholder,
-  className,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  onFocus?: () => void;
-  placeholder?: string;
-  className?: string;
-}) {
-  const ref = React.useRef<HTMLTextAreaElement>(null);
+type Options = NonNullable<FormFieldDef["config"]["options"]>;
 
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
+const newOption = (n: number): Options[number] => ({
+  id: generateFieldId(),
+  label: `Option ${n}`,
+  value: `option_${n}`,
+});
 
-  return (
-    <textarea
-      ref={ref}
-      value={value}
-      placeholder={placeholder}
-      rows={1}
-      onChange={(e) => onChange(e.target.value)}
-      onFocus={onFocus}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.preventDefault();
-      }}
-      className={className}
-    />
-  );
+/** The stored value follows the label. */
+function renameOption(options: Options, index: number, label: string): Options {
+  const value = label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 64);
+  return options.with(index, {
+    ...options[index],
+    label,
+    value: value || `option_${index + 1}`,
+  });
 }
 
-function FieldPreviewControl({ field }: { field: FormFieldDef }) {
+/** Shows what people will answer with. It cannot be filled in here. */
+function PrintedAnswer({ field }: { field: FormFieldDef }) {
+  const box = "flex items-center rounded-lg bg-raised px-3 text-sm text-muted ring-1 ring-edge ring-inset";
   switch (field.type) {
-    case "long_text":
+    case "rating":
       return (
-        <div className="border-b border-dashed border-border/60 pb-2 text-sm text-muted-foreground">
-          {field.placeholder || "Long answer text"}
-        </div>
-      );
-    case "rating": {
-      const max = field.config.maxRating ?? 5;
-      return (
-        <div className="flex items-center gap-1">
-          {Array.from({ length: max }).map((_, i) => (
-            <span key={i} className="text-2xl text-muted-foreground/30">
-              ★
-            </span>
+        <div className="flex flex-wrap gap-1.5 text-edge" aria-hidden>
+          {Array.from({ length: field.config.maxRating ?? 5 }, (_, i) => (
+            <Star key={i} className="size-5.5" fill="currentColor" strokeWidth={0} />
           ))}
         </div>
       );
-    }
     case "nps":
       return (
-        <div className="flex flex-wrap gap-1">
-          {Array.from({ length: 11 }).map((_, i) => (
+        <div className="flex flex-wrap gap-1" aria-hidden>
+          {Array.from({ length: 11 }, (_, i) => (
             <span
               key={i}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-border/60 text-xs text-muted-foreground"
+              className="grid size-7 place-items-center rounded-full bg-raised text-xs text-muted tabular-nums ring-1 ring-edge ring-inset"
             >
               {i}
             </span>
           ))}
         </div>
       );
-    case "date":
-      return (
-        <div className="border-b border-dashed border-border/60 pb-2 text-sm text-muted-foreground">
-          Month, day, year
-        </div>
-      );
     case "file_upload":
       return (
-        <div className="rounded-md border border-dashed border-border/60 px-4 py-6 text-center text-sm text-muted-foreground">
+        <div className="rounded-lg border border-dashed border-edge px-4 py-4 text-center text-sm text-muted">
           Add file
         </div>
       );
-    default:
+    case "long_text":
+      return <div className={cn(box, "h-18 items-start! pt-2")}>{field.placeholder}</div>;
+    case "date":
       return (
-        <div className="border-b border-dashed border-border/60 pb-2 text-sm text-muted-foreground">
-          {field.placeholder || "Short answer text"}
+        <div className={cn(box, "h-9 justify-between")}>
+          Month, day, year <ChevronDown className="size-4" aria-hidden />
         </div>
       );
+    default:
+      return <div className={cn(box, "h-9")}>{field.placeholder}</div>;
   }
 }

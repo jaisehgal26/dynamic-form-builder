@@ -311,3 +311,30 @@ def test_submit_with_text_in_a_number_rule_does_not_crash(client, db):
     _two_step_form(db, {"action": "show", "sourceFieldId": "a", "operator": "greater_than", "value": "5"})
     res = client.post("/api/public/forms/demo/responses", json={"answers": {"a": "abc", "b": "x"}})
     assert res.status_code == 200
+
+
+def test_password_form_sends_its_questions_only_once_unlocked(client, db):
+    from app.core.security import hash_password, issue_access_token
+    from app.models import Form
+
+    _published_form(db)
+    db.query(Form).filter(Form.id == "f1").update({"password_hash": hash_password("secret99")})
+    db.commit()
+    url = "/api/public/forms/demo"
+
+    locked = client.get(url).json()
+    assert locked["state"] == "password_required"
+    assert locked["form"]["fields"] == []
+
+    # A pass for another form does not open this one.
+    client.cookies.set("ff_pf_demo", issue_access_token("other"))
+    assert client.get(url).json()["state"] == "password_required"
+    client.cookies.clear()
+
+    assert client.post(f"{url}/verify-password", json={"password": "wrong"}).status_code == 401
+    assert client.get(url).json()["state"] == "password_required"
+
+    assert client.post(f"{url}/verify-password", json={"password": "secret99"}).status_code == 200
+    opened = client.get(url).json()
+    assert opened["state"] == "ok"
+    assert [f["id"] for f in opened["form"]["fields"]] == ["a", "b"]

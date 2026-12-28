@@ -1,6 +1,6 @@
 import type { FormFieldDef, FormSettings, FormTheme, PublicFormPayload } from "@/types/form";
 import type { AnalyticsSummary } from "@/types/response";
-import type { FunnelSummary, InteractionInsights } from "@/lib/analytics";
+import type { FunnelSummary } from "@/lib/analytics";
 import { DEFAULT_SETTINGS, DEFAULT_THEME } from "@/types/form";
 
 export const DEMO_FORM_ID = "demo-form";
@@ -18,7 +18,16 @@ export const DEMO_SETTINGS: FormSettings = {
 
 export const DEMO_THEME: FormTheme = {
   ...DEFAULT_THEME,
-  primaryColor: "hsl(240 65% 56%)",
+  primaryColor: "#1d44b9",
+};
+
+export const DEFAULT_ACCESS_STATE = {
+  hasPassword: false,
+  expiresAt: null,
+  responseLimit: null,
+  collectEmail: false,
+  password: null,
+  clearPassword: false,
 };
 
 export function createDemoFields(): FormFieldDef[] {
@@ -238,6 +247,7 @@ export const DEMO_ANALYTICS: AnalyticsSummary = {
       answeredCount: 128,
       emptyCount: 14,
       ratingAverage: 4.6,
+      ratingMax: 5,
     },
   ],
 };
@@ -249,24 +259,6 @@ export const DEMO_FUNNEL: FunnelSummary = {
   ],
   completionRate: 76,
   worstStep: 2,
-};
-
-export const DEMO_INSIGHTS: InteractionInsights = {
-  mostInteractedField: {
-    fieldId: "demo_email",
-    label: "Work email",
-    count: 142,
-  },
-  mostErroredField: {
-    fieldId: "demo_team",
-    label: "How large is your team?",
-    count: 18,
-  },
-  worstStep: { step: 2, dropOffs: 28 },
-  avgTimePerStepSeconds: [
-    { step: 1, avgSeconds: 52 },
-    { step: 2, avgSeconds: 42 },
-  ],
 };
 
 export const DEMO_RESPONSE_ROWS = [

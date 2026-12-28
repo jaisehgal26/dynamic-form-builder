@@ -2,25 +2,10 @@
 
 import * as React from "react";
 import { Check, Copy } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "./button";
-import { cn } from "@/lib/utils";
 
-interface CopyButtonProps {
-  value: string;
-  size?: "sm" | "default" | "icon" | "icon-sm";
-  variant?: "default" | "outline" | "ghost" | "secondary";
-  className?: string;
-  label?: string;
-}
-
-export function CopyButton({
-  value,
-  size = "icon-sm",
-  variant = "outline",
-  className,
-  label,
-}: CopyButtonProps) {
+export function CopyButton({ value }: { value: string }) {
   const [copied, setCopied] = React.useState(false);
 
   const handleCopy = async () => {
@@ -35,15 +20,8 @@ export function CopyButton({
   };
 
   return (
-    <Button
-      type="button"
-      size={size}
-      variant={variant}
-      onClick={handleCopy}
-      className={cn(className)}
-    >
-      {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-      {label && <span>{label}</span>}
+    <Button icon onClick={handleCopy} aria-label="Copy">
+      {copied ? <Check /> : <Copy />}
     </Button>
   );
 }

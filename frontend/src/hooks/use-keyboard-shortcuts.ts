@@ -19,9 +19,16 @@ function isEditable(target: EventTarget | null): boolean {
   if (!target) return false;
   const el = target as HTMLElement;
   const tag = el.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (["INPUT", "TEXTAREA", "SELECT", "OPTION"].includes(tag)) return true;
   if (el.isContentEditable) return true;
   return false;
+}
+
+/** An open dialog, menu or list handles its own keys, such as Escape. */
+function isLayerOpen(): boolean {
+  return !!document.querySelector(
+    "dialog[open], .dropdown:popover-open, select:focus-within option:focus",
+  );
 }
 
 export function useKeyboardShortcuts(shortcuts: ShortcutDefinition[]) {
@@ -39,6 +46,7 @@ export function useKeyboardShortcuts(shortcuts: ShortcutDefinition[]) {
         if (!!s.meta !== metaPressed) continue;
         if (!!s.shift !== e.shiftKey) continue;
         if (isEditable(e.target) && !s.allowInInput) continue;
+        if (!s.meta && isLayerOpen()) continue;
         e.preventDefault();
         s.handler(e);
         return;

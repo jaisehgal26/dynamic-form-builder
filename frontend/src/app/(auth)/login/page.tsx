@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import { createPageMetadata } from "@/lib/seo";
 import { AuthFormShell } from "@/components/auth/auth-form-shell";
@@ -17,9 +16,7 @@ export default function LoginPage() {
       title="Welcome back"
       description="Log in to continue building forms."
     >
-      <Suspense fallback={null}>
-        <LoginForm />
-      </Suspense>
+      <LoginForm />
     </AuthFormShell>
   );
 }

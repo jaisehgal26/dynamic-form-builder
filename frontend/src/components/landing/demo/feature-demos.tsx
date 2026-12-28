@@ -1,28 +1,18 @@
 "use client";
 
 import * as React from "react";
-import {
-  DndContext,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  arrayMove,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { Check, Download, GripVertical, Lock, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { Check, Download, Lock } from "lucide-react";
 import { PublicFormRenderer } from "@/components/public-form/public-form-renderer";
 import { FieldRenderer } from "@/components/public-form/field-renderer";
 import { Button } from "@/components/ui/button";
+import { ColorField } from "@/components/ui/color-field";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/loading";
+import { toast } from "@/lib/toast";
+import { cn, formatRelative } from "@/lib/utils";
+import { FIELD_TYPE_LABELS, type FormFieldDef } from "@/types/form";
 import { DemoAnalyticsPanel } from "./demo-analytics-panel";
 import {
   DEMO_PASSWORD,
@@ -32,138 +22,94 @@ import {
   createDemoFields,
   createDemoPublicForm,
 } from "./demo-data";
-import type { FormFieldDef } from "@/types/form";
-import { cn, formatRelative } from "@/lib/utils";
-import { FieldIcon } from "@/components/builder/field-icons";
-import { FIELD_TYPE_LABELS } from "@/types/form";
 
-export function FeatureDemo({ index }: { index: number }) {
-  const demos = [
-    <BuilderFeatureDemo key="builder" />,
-    <LogicFeatureDemo key="logic" />,
-    <StepsFeatureDemo key="steps" />,
-    <AnalyticsFeatureDemo key="analytics" />,
-    <AutosaveFeatureDemo key="autosave" />,
-    <BrandFeatureDemo key="brand" />,
-    <PasswordFeatureDemo key="password" />,
-    <ExportFeatureDemo key="export" />,
-  ];
-  return (
-    <div className="h-full w-full animate-fade-in">{demos[index]}</div>
-  );
-}
+/** What the chips on the home page show. */
+export const FEATURES: {
+  name: string;
+  title: string;
+  description: string;
+  Demo: React.ComponentType;
+}[] = [
+  {
+    name: "Rules",
+    title: "Questions that follow the answer",
+    description:
+      "Show, hide or skip questions depending on what someone answered. Choose Manager and see what is asked next.",
+    Demo: LogicFeatureDemo,
+  },
+  {
+    name: "Pages",
+    title: "One page at a time",
+    description:
+      "Split a long form with a page break. People see how far along they are, and can always go back.",
+    Demo: StepsFeatureDemo,
+  },
+  {
+    name: "Numbers",
+    title: "See where people stop",
+    description:
+      "How many opened it, how many sent it, and the exact page where the others left. These are example numbers.",
+    Demo: DemoAnalyticsPanel,
+  },
+  {
+    name: "Your colors",
+    title: "It looks like you, not like us",
+    description:
+      "Your visitors only see your form, in your own colors, on any phone.",
+    Demo: BrandFeatureDemo,
+  },
+  {
+    name: "Password",
+    title: "Only for who you choose",
+    description:
+      "Put a password on a form, close it on a date, or stop after a number of answers.",
+    Demo: PasswordFeatureDemo,
+  },
+  {
+    name: "Saving",
+    title: "Nothing to save",
+    description:
+      "Every change is kept as you make it, and you can undo your way back.",
+    Demo: AutosaveFeatureDemo,
+  },
+  {
+    name: "Export",
+    title: "Your answers are yours",
+    description: "Download all of them as a CSV file whenever you like.",
+    Demo: ExportFeatureDemo,
+  },
+];
 
-function DemoShell({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div
-      className={cn(
-        "flex h-full min-h-[320px] w-full flex-col overflow-hidden rounded-xl border border-border/60 bg-background shadow-sm",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-function BuilderFeatureDemo() {
-  const [fields, setFields] = React.useState(() =>
-    createDemoFields().slice(0, 4),
-  );
-  const [selectedId, setSelectedId] = React.useState<string | null>("demo_email");
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-  );
-
-  const onDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const ids = fields.map((f) => f.id);
-    const oldIndex = ids.indexOf(String(active.id));
-    const newIndex = ids.indexOf(String(over.id));
-    if (oldIndex === -1 || newIndex === -1) return;
-    const nextIds = arrayMove(ids, oldIndex, newIndex);
-    setFields((prev) =>
-      nextIds.map((id, i) => {
-        const f = prev.find((x) => x.id === id)!;
-        return { ...f, position: i };
-      }),
-    );
-  };
-
-  return (
-    <DemoShell>
-      <div className="border-b border-border/60 bg-muted/20 px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-        Try it — drag to reorder
-      </div>
-      <div className="flex-1 overflow-y-auto p-3 scrollbar-thin">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <SortableContext items={fields.map((f) => f.id)} strategy={verticalListSortingStrategy}>
-            <div className="space-y-2">
-              {fields.map((field) => (
-                <DemoSortableField
-                  key={field.id}
-                  field={field}
-                  selected={selectedId === field.id}
-                  onSelect={() => setSelectedId(field.id)}
-                />
-              ))}
-            </div>
-          </SortableContext>
-        </DndContext>
-      </div>
-    </DemoShell>
-  );
-}
-
-function DemoSortableField({
-  field,
-  selected,
-  onSelect,
+function DemoShell({
+  title,
+  action,
+  center,
+  flush,
+  children,
 }: {
-  field: FormFieldDef;
-  selected: boolean;
-  onSelect: () => void;
+  title?: string;
+  action?: React.ReactNode;
+  center?: boolean;
+  /** No space around the content. */
+  flush?: boolean;
+  children: React.ReactNode;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: field.id });
-
   return (
-    <div
-      ref={setNodeRef}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-      }}
-      onClick={onSelect}
-      className={cn(
-        "group relative flex items-start gap-2 rounded-xl border bg-card p-3 transition-all",
-        selected
-          ? "border-primary/40 shadow-[0_0_0_3px_hsl(var(--ring)/0.12)]"
-          : "border-border/60 hover:border-border",
-        isDragging && "opacity-60",
-      )}
-    >
-      {selected && (
-        <span className="absolute left-0 top-3 bottom-3 w-0.5 rounded-full bg-primary" />
-      )}
-      <button
-        type="button"
-        className="mt-0.5 cursor-grab text-muted-foreground/60 active:cursor-grabbing"
-        {...attributes}
-        {...listeners}
-        onClick={(e) => e.stopPropagation()}
-        aria-label="Drag to reorder"
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-          <FieldIcon type={field.type} className="h-3 w-3" />
-          {FIELD_TYPE_LABELS[field.type]}
+    <div className="flex h-full flex-col overflow-hidden bg-surface">
+      {title && (
+        <div className="flex min-h-12 items-center justify-between gap-3 border-b border-line px-4 py-2 text-sm text-muted">
+          {title}
+          {action}
         </div>
-        <p className="mt-1 text-sm font-medium">{field.label}</p>
+      )}
+      <div
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto",
+          !flush && "p-4",
+          center && "grid content-center justify-items-center",
+        )}
+      >
+        {children}
       </div>
     </div>
   );
@@ -179,13 +125,8 @@ function LogicFeatureDemo() {
   );
 
   return (
-    <DemoShell className="overflow-y-auto">
-      <div className="border-b border-border/60 bg-muted/20 px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-        Select &quot;Manager&quot; to reveal team size
-      </div>
-      <div className="flex-1 overflow-y-auto p-4">
-        <PublicFormRenderer preview inheritSurface form={form} />
-      </div>
+    <DemoShell title='Select "Manager" to reveal team size'>
+      <PublicFormRenderer preview inheritSurface form={form} />
     </DemoShell>
   );
 }
@@ -197,21 +138,8 @@ function StepsFeatureDemo() {
   );
 
   return (
-    <DemoShell className="overflow-y-auto">
-      <div className="border-b border-border/60 bg-muted/20 px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-        Multi-step — use Continue to advance
-      </div>
-      <div className="flex-1 overflow-y-auto p-4">
-        <PublicFormRenderer preview inheritSurface form={form} />
-      </div>
-    </DemoShell>
-  );
-}
-
-function AnalyticsFeatureDemo() {
-  return (
-    <DemoShell className="overflow-y-auto">
-      <DemoAnalyticsPanel compact />
+    <DemoShell title="Multi-step: use Next to advance">
+      <PublicFormRenderer preview inheritSurface form={form} />
     </DemoShell>
   );
 }
@@ -231,43 +159,46 @@ function AutosaveFeatureDemo() {
   }, [title]);
 
   return (
-    <DemoShell>
-      <div className="flex items-center justify-between border-b border-border/60 bg-muted/20 px-3 py-2">
-        <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-          Autosave
-        </span>
-        <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+    <DemoShell
+      center
+      title="Autosave"
+      action={
+        <span className="flex items-center gap-1.5">
           {status === "saving" ? (
             <>
-              <Loader2 className="h-3 w-3 animate-spin" />
+              <Spinner />
               Saving…
             </>
           ) : (
             <>
-              <Check className="h-3 w-3 text-success" />
+              <Check className="size-4 text-success-text" aria-hidden />
               Saved {formatRelative(savedAt)}
             </>
           )}
         </span>
-      </div>
-      <div className="flex flex-1 flex-col justify-center gap-3 p-6">
-        <Label htmlFor="demo-title">Form title</Label>
-        <Input
-          id="demo-title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="text-base"
-        />
-        <p className="text-xs text-muted-foreground">
-          Edits save automatically — just like the real builder.
-        </p>
-      </div>
+      }
+    >
+      <Field
+        className="w-full max-w-sm"
+        label="Form title"
+        hint="Edits save automatically, just like the real builder."
+      >
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
     </DemoShell>
   );
 }
 
+const BRAND_COLORS = [
+  ["Royal blue", "#1d44b9"],
+  ["Peacock", "#0b6b7c"],
+  ["Emerald", "#0a7c57"],
+  ["Amethyst", "#6a35a8"],
+  ["Wine", "#90173f"],
+] as const;
+
 function BrandFeatureDemo() {
-  const [primaryColor, setPrimaryColor] = React.useState("#6366f1");
+  const [primaryColor, setPrimaryColor] = React.useState("#1d44b9");
   const form = React.useMemo(
     () =>
       createDemoPublicForm(
@@ -306,22 +237,16 @@ function BrandFeatureDemo() {
   );
 
   return (
-    <DemoShell className="overflow-y-auto">
-      <div className="flex items-center gap-3 border-b border-border/60 bg-muted/20 px-3 py-2">
-        <Label htmlFor="brand-color" className="text-[10px] uppercase tracking-wider text-muted-foreground">
-          Brand color
-        </Label>
-        <input
-          id="brand-color"
-          type="color"
+    <DemoShell>
+      <div className="mb-5">
+        <ColorField
+          label="Brand color"
           value={primaryColor}
-          onChange={(e) => setPrimaryColor(e.target.value)}
-          className="h-7 w-10 cursor-pointer rounded border border-border/60 bg-background"
+          onValueChange={setPrimaryColor}
+          colors={BRAND_COLORS}
         />
       </div>
-      <div className="flex-1 overflow-y-auto p-4">
-        <PublicFormRenderer preview inheritSurface form={form} />
-      </div>
+      <PublicFormRenderer preview inheritSurface form={form} />
     </DemoShell>
   );
 }
@@ -348,18 +273,17 @@ function PasswordFeatureDemo() {
   };
 
   if (unlocked) {
-    const field = createDemoFields()[0];
     return (
-      <DemoShell>
-        <div className="flex flex-1 flex-col justify-center p-6">
+      <DemoShell center>
+        <div className="w-full max-w-sm">
           <FieldRenderer
-            field={field}
+            field={createDemoFields()[0]}
             value=""
             onChange={() => {}}
-            primaryColor={DEMO_THEME.primaryColor}
           />
-          <p className="mt-4 text-center text-xs text-muted-foreground">
-            Form unlocked — try password: <code className="rounded bg-muted px-1">welcome</code>
+          <p className="mt-4 text-center text-sm text-muted">
+            Form unlocked. The password was{" "}
+            <strong className="font-medium text-ink">{DEMO_PASSWORD}</strong>.
           </p>
         </div>
       </DemoShell>
@@ -367,31 +291,41 @@ function PasswordFeatureDemo() {
   }
 
   return (
-    <DemoShell>
-      <div className="flex flex-1 flex-col justify-center p-6">
-        <div className="mx-auto w-full max-w-xs text-center">
-          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-            <Lock className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <h4 className="text-sm font-semibold">Protected form</h4>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Enter <strong>welcome</strong> to continue
+    <DemoShell center>
+      <EmptyState
+        className="p-0"
+        icon={Lock}
+        title="Protected form"
+        description={
+          <>
+            Enter <strong className="text-ink">{DEMO_PASSWORD}</strong> to
+            continue
+          </>
+        }
+      />
+      <form onSubmit={onSubmit} className="mt-6 grid w-full max-w-xs gap-3">
+        <Input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Password"
+          aria-label="Password"
+          aria-invalid={!!error || undefined}
+        />
+        {error && (
+          <p className="text-sm text-danger-text" role="alert">
+            {error}
           </p>
-        </div>
-        <form onSubmit={onSubmit} className="mx-auto mt-4 w-full max-w-xs space-y-2">
-          <Input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
-            className="h-10"
-          />
-          {error && <p className="text-xs text-destructive">{error}</p>}
-          <Button type="submit" className="w-full" disabled={loading || !password}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Continue"}
-          </Button>
-        </form>
-      </div>
+        )}
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!password}
+          loading={loading}
+        >
+          Continue
+        </Button>
+      </form>
     </DemoShell>
   );
 }
@@ -401,49 +335,47 @@ function ExportFeatureDemo() {
 
   const handleExport = () => {
     setExported(true);
-    toast.success("CSV downloaded", {
-      description: "customer-onboarding-responses.csv",
-    });
+    toast.success("Downloaded customer-onboarding-responses.csv");
   };
 
   return (
-    <DemoShell>
-      <div className="flex items-center justify-between border-b border-border/60 bg-muted/20 px-3 py-2">
-        <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-          Responses
-        </span>
-        <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={handleExport}>
-          <Download className="h-3 w-3" />
+    <DemoShell
+      flush
+      title="Responses"
+      action={
+        <Button size="sm" onClick={handleExport}>
+          <Download />
           Export CSV
         </Button>
-      </div>
-      <div className="flex-1 overflow-auto p-3 sm:p-4">
-        <table className="w-full table-fixed text-left text-[11px] sm:text-xs">
-          <thead>
-            <tr className="border-b border-border/60 text-muted-foreground">
-              <th className="w-[28%] pb-2 pr-2 font-medium">Name</th>
-              <th className="w-[40%] pb-2 pr-2 font-medium">Email</th>
-              <th className="w-[20%] pb-2 pr-2 font-medium">Role</th>
-              <th className="w-[12%] pb-2 font-medium">NPS</th>
+      }
+    >
+      <table className="table sm">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col" className="max-sm:hidden">
+              Email
+            </th>
+            <th scope="col">Role</th>
+            <th scope="col">NPS</th>
+          </tr>
+        </thead>
+        <tbody>
+          {DEMO_RESPONSE_ROWS.map((row) => (
+            <tr key={row.email}>
+              <td className="font-medium!">{row.name}</td>
+              <td className="text-muted max-sm:hidden">{row.email}</td>
+              <td>{row.role}</td>
+              <td className="tabular-nums">{row.score}</td>
             </tr>
-          </thead>
-          <tbody>
-            {DEMO_RESPONSE_ROWS.map((row) => (
-              <tr key={row.email} className="border-b border-border/40">
-                <td className="truncate py-2 pr-2">{row.name}</td>
-                <td className="truncate py-2 pr-2 text-muted-foreground">{row.email}</td>
-                <td className="truncate py-2 pr-2">{row.role}</td>
-                <td className="py-2 tabular-nums">{row.score}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {exported && (
-          <p className="mt-3 text-center text-[11px] text-success">
-            ✓ Export ready — your data stays yours
-          </p>
-        )}
-      </div>
+          ))}
+        </tbody>
+      </table>
+      {exported && (
+        <p className="p-4 text-center text-sm text-success-text">
+          Export ready. Your data stays yours.
+        </p>
+      )}
     </DemoShell>
   );
 }

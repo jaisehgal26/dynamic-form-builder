@@ -1,50 +1,47 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Paper, Shop } from "@/components/shop/shop";
+import { buttonClass } from "@/components/ui/button";
 
 type LandingCtaProps = {
   session: boolean;
   dashboardHref: string;
 };
 
+/** One sheet on the line, with room for the visitor's own form. */
 export function LandingCta({ session, dashboardHref }: LandingCtaProps) {
   return (
-    <section id="cta" className="py-24 sm:py-28">
-      <div className="container">
-        <div className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/10 via-background to-chart-4/10 px-6 py-16 text-center sm:px-12 sm:py-20">
-          <div
-            className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-primary/20 blur-3xl"
-            aria-hidden
-          />
-          <div
-            className="pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-chart-4/15 blur-3xl"
-            aria-hidden
-          />
-
-          <div className="relative mx-auto max-w-2xl">
-            <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
-              Ready to build your next form?
-            </h2>
-            <p className="mx-auto mt-4 max-w-lg text-pretty text-muted-foreground">
-              Drag in a few questions, add logic, and share the link.
-              Your first form is minutes away.
-            </p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Button asChild size="lg" className="h-11 px-6 shadow-lg shadow-primary/20">
-                <Link href={dashboardHref}>
-                  {session ? "Go to dashboard" : "Create your free account"}
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-              {!session && (
-                <Button asChild size="lg" variant="outline" className="h-11 px-6">
-                  <Link href="/login">I already have an account</Link>
-                </Button>
-              )}
-            </div>
+    <Shop id="cta" className="wall-boards overflow-x-clip py-20 sm:py-28">
+      <div className="relative mx-auto max-w-xl px-5">
+        <span
+          className="absolute top-0 left-1/2 h-0.5 w-screen -translate-x-1/2 bg-[#c9a363]"
+          aria-hidden
+        />
+        <span className="peg" aria-hidden />
+        <Paper className="paper-shadow -rotate-1 px-8 pt-14 pb-12 text-center sm:px-14">
+          <h2 className="display text-4xl sm:text-5xl">Yours could hang here</h2>
+          <p className="mt-4 text-pretty text-muted">
+            A few questions, a press of the lever, and there is a link to send.
+          </p>
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link
+              href={dashboardHref}
+              className={buttonClass({ variant: "primary", size: "lg" })}
+            >
+              {session ? "Open your forms" : "Create a free account"}
+              <ArrowRight />
+            </Link>
+            {!session && (
+              <Link
+                href="/login"
+                className={buttonClass({ variant: "ghost", size: "lg" })}
+              >
+                Log in
+              </Link>
+            )}
           </div>
-        </div>
+        </Paper>
       </div>
-    </section>
+    </Shop>
   );
 }

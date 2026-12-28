@@ -8,13 +8,13 @@ FormForge's web UI lives in `frontend/`. It is a **Next.js 15** App Router appli
 |----------|------------|
 | Framework | Next.js 15 (App Router) |
 | Language | TypeScript |
-| Styling | Tailwind CSS |
-| Components | shadcn/ui (Radix UI primitives) |
-| State | Zustand (builder), React Hook Form + Zod (forms) |
+| Styling | Tailwind CSS 4 |
+| Components | [UI Kit](https://ui-kit.jaisehgal.com) (`@jaisehgal26/ui-kit`), `royal` theme |
+| State | Zustand (builder) |
 | Drag & drop | @dnd-kit |
-| Charts | Recharts |
+| Charts | UI Kit `Chart` |
 | Icons | lucide-react |
-| Toasts | sonner |
+| Toasts | UI Kit `toast`, through `src/lib/toast.ts` |
 
 ## Directory structure
 
@@ -23,24 +23,24 @@ frontend/
 ├── src/
 │   ├── app/                 # Routes (App Router)
 │   ├── components/          # React components
-│   │   ├── analytics/       # Charts, funnel, metrics
+│   │   ├── analytics/       # Numbers: where people stop, per question
+│   │   ├── answers/         # Answers as a pile of sheets or a list
 │   │   ├── auth/              # Login/signup shells
 │   │   ├── brand/             # Logo assets
 │   │   ├── builder/         # Form builder UI
-│   │   ├── dashboard/         # Dashboard home, responses
+│   │   ├── dashboard/         # The print shop: line, table, archive drawer
 │   │   ├── landing/           # Marketing pages
-│   │   ├── layout/            # Dashboard chrome, headers
+│   │   ├── layout/            # Signed-in user and account menu
 │   │   ├── public-form/       # Public form renderer
+│   │   ├── shop/              # Shop, Paper and HangingPage scenery
 │   │   ├── seo/               # JSON-LD helpers
 │   │   ├── theme/             # Dark/light theme provider
-│   │   └── ui/                # shadcn/ui primitives
+│   │   └── ui/                # Shared components on UI Kit classes
 │   ├── hooks/                 # Custom React hooks
 │   ├── lib/                   # Utilities, API clients, auth
 │   ├── stores/                # Zustand stores
 │   └── types/                 # Shared TypeScript types
-├── components.json            # shadcn/ui config
 ├── next.config.ts
-├── tailwind.config.ts
 └── package.json
 ```
 
@@ -53,11 +53,9 @@ Path alias: `@/*` → `frontend/src/*`
 | `/` | `app/page.tsx` | Public | Landing page |
 | `/login` | `app/(auth)/login/page.tsx` | Public | User login |
 | `/signup` | `app/(auth)/signup/page.tsx` | Public | User registration |
-| `/dashboard` | `app/dashboard/page.tsx` | Protected | Form list |
+| `/dashboard` | `app/dashboard/page.tsx` | Protected | Forms on the line, the table and in the drawer |
 | `/dashboard/forms/new` | `app/dashboard/forms/new/page.tsx` | Protected | Create form |
-| `/dashboard/forms/[formId]/builder` | `app/dashboard/forms/[formId]/builder/page.tsx` | Protected | Form builder |
-| `/dashboard/forms/[formId]/responses` | `app/dashboard/forms/[formId]/responses/page.tsx` | Protected | Response table |
-| `/dashboard/forms/[formId]/analytics` | `app/dashboard/forms/[formId]/analytics/page.tsx` | Protected | Analytics |
+| `/dashboard/forms/[formId]/[view]` | `app/dashboard/forms/[formId]/layout.tsx` | Protected | One form: `builder`, `rules`, `responses`, `analytics` or `settings` |
 | `/f/[slug]` | `app/f/[slug]/page.tsx` | Public | Published form |
 
 ### Middleware
@@ -92,7 +90,6 @@ Use `serverFetch()` / `serverFetchJson()` from `frontend/src/lib/server-api.ts`:
 | `lib/api.ts` | Error parsing, fetch helpers |
 | `lib/auth.ts` | Client auth helpers |
 | `lib/auth-constants.ts` | Cookie name, session constants |
-| `lib/public-tokens.ts` | Public form access token handling |
 | `lib/form-helpers.ts` | Form schema utilities |
 | `lib/analytics.ts` | Analytics event helpers |
 | `lib/csv.ts` | CSV export client logic |
@@ -116,21 +113,35 @@ Zustand store for the form builder:
 
 ## Key component areas
 
+### Look
+
+FormForge is drawn as a print shop. Its colors and shapes are in `app/globals.css` on top of UI Kit's `royal` theme. `components/shop/shop.tsx` has the deep blue areas (`Shop`), printed sheets (`Paper`) and the page with one sheet on a line (`HangingPage`). Public forms never use these: they keep the owner's own colors.
+
 ### Builder (`components/builder/`)
 
 | Component | Role |
 |-----------|------|
-| `builder-shell.tsx` | Main builder layout and tabs |
-| `builder-canvas.tsx` | Drag-and-drop field canvas |
-| `field-card.tsx` | Individual field in canvas |
-| `field-palette.tsx` | Add-field sidebar |
-| `field-editor-panel.tsx` | Field property editor |
-| `field-advanced-panel.tsx` | Validation and logic editor |
-| `floating-field-toolbar.tsx` | Context toolbar on selected field |
-| `form-header-card.tsx` | Form title/description editor |
-| `form-preview.tsx` | Live preview pane |
-| `logic-editor.tsx` | Conditional logic UI |
-| `settings-panel.tsx` | Form settings (multi-step, thank-you, etc.) |
+| `builder-shell.tsx` | Loads and saves one form, switches between its parts |
+| `builder-header.tsx` | Name, parts, undo, Try it, menu |
+| `setting-table.tsx` | Type case, sheet and editor side by side, with drag and drop |
+| `type-case.tsx` | The kinds of questions, pressed or dragged onto the sheet |
+| `sheet.tsx`, `field-card.tsx` | The form being set, and one question on it |
+| `field-editor-panel.tsx` | Question, checks and rules of the chosen question |
+| `press.tsx` | Hold to publish |
+| `rules-route.tsx`, `logic-editor.tsx` | The way through the form, and one rule |
+| `form-preview.tsx` | Try it |
+| `settings-panel.tsx` | Settings, access and brand |
+
+### Answers and numbers
+
+| Component | Role |
+|-----------|------|
+| `answers/answers.tsx` | Loading, search, range, export, delete |
+| `answers/answer-pile.tsx` | The pile and the list |
+| `analytics/analytics-dashboard.tsx` | Numbers for a date range |
+| `analytics/where-people-stop.tsx` | Who opened, started and sent it |
+
+"New" answers are counted in the browser (`lib/seen-answers.ts`), so each device keeps its own count.
 
 ### Public form (`components/public-form/`)
 
@@ -145,9 +156,9 @@ Zustand store for the form builder:
 
 | Component | Role |
 |-----------|------|
-| `dashboard-home.tsx` | Form list with create/delete |
-| `create-form-dialog.tsx` | New form modal |
-| `responses-client.tsx` | Response table with export |
+| `print-shop.tsx` | Forms by status, moved by dragging or from their menu |
+| `small-sheet.tsx` | One form as a small printed sheet |
+| `delete-form-modal.tsx` | Delete, after typing the name |
 
 ## Types
 

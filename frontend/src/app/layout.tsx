@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Bodoni_Moda, Inter } from "next/font/google";
+import { KitBehavior } from "@/components/ui/kit-behavior";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { themeScript } from "@/lib/theme-script";
 import { rootMetadata } from "@/lib/seo";
@@ -13,6 +12,13 @@ const inter = Inter({
   display: "swap",
 });
 
+const bodoni = Bodoni_Moda({
+  subsets: ["latin"],
+  axes: ["opsz"],
+  variable: "--font-bodoni",
+  display: "swap",
+});
+
 export const metadata: Metadata = rootMetadata;
 
 export default function RootLayout({
@@ -21,18 +27,21 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      data-theme="royal"
+      className={`${inter.variable} ${bodoni.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script
           dangerouslySetInnerHTML={{ __html: themeScript }}
           suppressHydrationWarning
         />
       </head>
-      <body className={`${inter.variable} font-sans`}>
-        <ThemeProvider>
-          <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
-          <Toaster />
-        </ThemeProvider>
+      <body>
+        <ThemeProvider>{children}</ThemeProvider>
+        <KitBehavior />
       </body>
     </html>
   );

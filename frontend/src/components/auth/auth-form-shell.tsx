@@ -7,25 +7,20 @@ type AuthFormShellProps = {
   children: React.ReactNode;
 };
 
-export function AuthFormShell({
-  title,
-  description,
-  children,
-}: AuthFormShellProps) {
+/** The top of the sheet that hangs on the sign-in pages. */
+export function AuthFormShell({ title, description, children }: AuthFormShellProps) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-6 sm:p-10">
-      <div className="w-full max-w-sm">
-        <Link href="/" className="mb-10 inline-flex lg:hidden">
-          <LogoMark />
-        </Link>
-        <div className="mb-8 space-y-1.5">
-          <h1 className="text-2xl font-semibold tracking-tightish">{title}</h1>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        </div>
-        {children}
-      </div>
-    </div>
+    <>
+      <Link
+        href="/"
+        aria-label="FormForge home"
+        className="inline-flex rounded-field focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-text"
+      >
+        <LogoMark />
+      </Link>
+      <h1 className="display mt-8 text-4xl">{title}</h1>
+      <p className="mt-1.5 mb-7 text-muted">{description}</p>
+      {children}
+    </>
   );
 }

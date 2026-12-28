@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { HangingPage } from "@/components/shop/shop";
 
 export default function GlobalError({
   error,
@@ -15,19 +16,19 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 text-center">
-      <div className="max-w-md">
-        <h1 className="text-2xl font-semibold">Something went wrong</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          We hit an unexpected error. Try again or come back in a moment.
+    <main>
+      <HangingPage>
+        <h1 className="display text-4xl">Something went wrong</h1>
+        <p className="mt-3 mb-7 text-muted">
+          That is on us. Try again, or come back in a moment.
         </p>
-        <div className="mt-6 flex justify-center gap-2">
-          <Button variant="outline" onClick={() => (window.location.href = "/")}>
-            Go home
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" onClick={() => reset()}>
+            Try again
           </Button>
-          <Button onClick={() => reset()}>Try again</Button>
+          <Button onClick={() => (window.location.href = "/")}>Go home</Button>
         </div>
-      </div>
-    </div>
+      </HangingPage>
+    </main>
   );
 }

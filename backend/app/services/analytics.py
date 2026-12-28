@@ -89,6 +89,7 @@ def _question_stats(field: dict[str, Any], responses: list[dict[str, Any]]) -> d
         nums = [float(v) for v in values if _is_num(v) and float(v) > 0]
         if nums:
             q["ratingAverage"] = round(sum(nums) / len(nums), 1)
+            q["ratingMax"] = (field.get("config") or {}).get("maxRating") or 5
     if ftype == "nps":
         nums = [int(v) for v in values if _is_num(v) and 0 <= int(v) <= 10]
         if nums:

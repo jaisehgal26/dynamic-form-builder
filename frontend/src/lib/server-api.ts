@@ -6,16 +6,23 @@ function apiBase(): string {
   return "http://localhost:8000";
 }
 
+/** The sign-in cookie, and the passes for password-protected forms. */
+function isApiCookie(name: string): boolean {
+  return name === "ff_session" || name.startsWith("ff_pf_");
+}
+
 export async function serverFetch(
   path: string,
   init?: RequestInit,
 ): Promise<Response> {
   const cookieStore = await cookies();
-  const session = cookieStore.get("ff_session")?.value;
   const headers = new Headers(init?.headers);
-  if (session) {
-    headers.set("Cookie", `ff_session=${session}`);
-  }
+  const cookie = cookieStore
+    .getAll()
+    .filter(({ name }) => isApiCookie(name))
+    .map(({ name, value }) => `${name}=${value}`)
+    .join("; ");
+  if (cookie) headers.set("Cookie", cookie);
   const url = path.startsWith("http") ? path : `${apiBase()}${path}`;
   return fetch(url, { ...init, headers, cache: "no-store" });
 }

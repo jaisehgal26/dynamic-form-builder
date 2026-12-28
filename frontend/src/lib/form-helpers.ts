@@ -204,6 +204,19 @@ export function answersOnPath(
   return known;
 }
 
+/**
+ * Numbers the fields from top to bottom. When the form has page breaks, they
+ * decide the steps: everything after a break is on the next one.
+ */
+export function arrangeFields(fields: FormFieldDef[]): FormFieldDef[] {
+  const hasBreaks = fields.some((f) => f.type === "page_break");
+  let step = 1;
+  return fields.map((f, position) => {
+    if (f.type === "page_break" && position > 0) step += 1;
+    return { ...f, position, step: hasBreaks ? step : f.step };
+  });
+}
+
 /** The step after the last one in `path`, or null when the form ends there. */
 export function nextStep(
   fields: FormFieldDef[],

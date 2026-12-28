@@ -20,7 +20,7 @@ formforge/
 
 | Layer | Technology | Location |
 |-------|------------|----------|
-| Web | Next.js 15, React 19, TypeScript, Tailwind, shadcn/ui | `frontend/` |
+| Web | Next.js 15, React 19, TypeScript, Tailwind 4, UI Kit | `frontend/` |
 | API | FastAPI, Pydantic v2, SQLAlchemy 2, Alembic | `backend/` |
 | DB (local) | PostgreSQL 16 via Docker | `docker-compose.yml` |
 | DB (prod) | Neon Postgres (pooler URL) | `DATABASE_URL` |

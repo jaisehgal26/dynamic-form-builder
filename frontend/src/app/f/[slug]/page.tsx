@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicFormRenderer } from "@/components/public-form/public-form-renderer";
@@ -9,10 +8,6 @@ import { LogoMark } from "@/components/brand/logo";
 import { JsonLd } from "@/components/seo/json-ld";
 import { absoluteUrl } from "@/lib/site";
 import { publicFormJsonLd } from "@/lib/seo";
-import {
-  cookieNameForSlug,
-  verifyAccessToken,
-} from "@/lib/public-tokens";
 import { serverFetchJson } from "@/lib/server-api";
 import type { PublicFormPayload } from "@/types/form";
 
@@ -91,67 +86,41 @@ export default async function PublicFormPage({
 
   return (
     <div
-      className="light-scope min-h-screen bg-background text-foreground"
-      style={{ backgroundColor: themeBg || "hsl(var(--muted) / 0.4)" }}
+      data-mode="light"
+      className="min-h-screen bg-page text-ink"
+      style={{ backgroundColor: themeBg }}
     >
       {r.form && r.state === "ok" && (
         <JsonLd data={publicFormJsonLd(r.form)} />
       )}
-      <div className="mx-auto w-full max-w-[640px] px-4 py-10 sm:py-14">
-        <div className="mb-6 flex items-center justify-between">
-          <Link href="/" className="group text-xs text-muted-foreground transition-colors hover:text-foreground">
-            <LogoMark size="sm" textClassName="text-xs font-medium" />
-          </Link>
-        </div>
+      <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-14">
+        <Link
+          href="/"
+          className="mb-6 inline-flex rounded-field focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-text"
+        >
+          <LogoMark size="sm" />
+        </Link>
 
         {r.state === "expired" || r.state === "limit_reached" ? (
           <ClosedScreen variant={r.state as "expired" | "limit_reached"} message={r.closedMessage} />
-        ) : r.state === "password_required" ? (
-          <PasswordGateOrForm slug={slug} payload={r.form!} />
+        ) : r.form && r.state === "password_required" ? (
+          <PasswordGate
+            slug={slug}
+            title={r.form.title}
+            description={r.form.description}
+            primaryColor={r.form.theme.primaryColor}
+          />
         ) : (
           r.form && <PublicFormRenderer form={r.form} />
         )}
 
-        <p className="mt-6 text-center text-xs text-muted-foreground">
+        <p className="mt-6 text-center text-sm text-muted">
           Powered by{" "}
-          <Link
-            href="/"
-            className="font-medium text-foreground/80 underline-offset-4 hover:underline"
-          >
+          <Link href="/" className="link quiet font-medium text-ink!">
             FormForge
           </Link>
         </p>
       </div>
     </div>
   );
-}
-
-async function PasswordGateOrForm({
-  slug,
-  payload,
-}: {
-  slug: string;
-  payload: PublicFormPayload;
-}) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(cookieNameForSlug(slug))?.value;
-  const allowed = await verifyAccessToken(token, slug);
-  if (!allowed) {
-    return (
-      <PasswordGate
-        slug={slug}
-        title={payload.title}
-        description={payload.description}
-        primaryColor={payload.theme.primaryColor}
-      />
-    );
-  }
-  const unlocked = await serverFetchJson<PublicResolution>(
-    `/api/public/forms/${slug}`,
-  );
-  const form = unlocked.form ?? { ...payload, fields: [] };
-  if (unlocked.state === "ok" && unlocked.form) {
-    return <PublicFormRenderer form={unlocked.form} />;
-  }
-  return <PublicFormRenderer form={form} />;
 }

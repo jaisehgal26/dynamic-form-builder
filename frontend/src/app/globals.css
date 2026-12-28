@@ -1,189 +1,283 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "@jaisehgal26/ui-kit";
+/* The Chart component writes its own classes, and Tailwind skips node_modules. */
+@source "../../node_modules/@jaisehgal26/ui-kit/src/{react,charts}.js";
 
-@layer base {
-  :root {
-    /* Surfaces (neutral-first) */
-    --background: 0 0% 100%;
-    --foreground: 240 10% 4%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 4%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 4%;
-
-    /* Brand (single accent — indigo) */
-    --primary: 240 65% 56%;
-    --primary-foreground: 0 0% 100%;
-
-    /* Subtle layers */
-    --secondary: 240 5% 96.5%;
-    --secondary-foreground: 240 10% 14%;
-    --muted: 240 5% 96.5%;
-    --muted-foreground: 240 5% 45%;
-    --accent: 240 5% 96%;
-    --accent-foreground: 240 10% 14%;
-    --subtle: 240 5% 98%;
-    --subtle-foreground: 240 5% 32%;
-
-    /* Feedback */
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-    --success: 152 60% 36%;
-    --warning: 32 95% 50%;
-
-    /* Borders & focus */
-    --border: 240 6% 91%;
-    --input: 240 6% 91%;
-    --ring: 240 65% 56%;
-
-    /* Charts */
-    --chart-1: 240 65% 56%;
-    --chart-2: 152 60% 42%;
-    --chart-3: 38 92% 52%;
-    --chart-4: 271 70% 56%;
-    --chart-5: 0 70% 56%;
-
-    --radius: 0.625rem;
-  }
-
-  .dark {
-    --background: 240 10% 4%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 6%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 6%;
-    --popover-foreground: 0 0% 98%;
-
-    --primary: 240 70% 70%;
-    --primary-foreground: 240 10% 6%;
-
-    --secondary: 240 5% 12%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 5% 12%;
-    --muted-foreground: 240 5% 64%;
-    --accent: 240 5% 14%;
-    --accent-foreground: 0 0% 98%;
-    --subtle: 240 5% 9%;
-    --subtle-foreground: 240 5% 70%;
-
-    --destructive: 0 62% 56%;
-    --destructive-foreground: 0 0% 100%;
-    --success: 152 50% 50%;
-    --warning: 32 92% 60%;
-
-    --border: 240 5% 16%;
-    --input: 240 5% 16%;
-    --ring: 240 70% 70%;
-
-    --chart-1: 240 70% 68%;
-    --chart-2: 152 55% 60%;
-    --chart-3: 38 92% 60%;
-    --chart-4: 271 75% 70%;
-    --chart-5: 0 75% 68%;
-  }
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bodoni), "Bodoni 72", Didot, Georgia, serif;
+  --color-brass: #dcb977;
+  --color-brass-ink: #3b2a0d;
+  --color-seal: #9b1c31;
 }
 
 @layer base {
   * {
-    @apply border-border;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-edge) transparent;
   }
   html,
   body {
     height: 100%;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    background: var(--ui-page);
+    color: var(--ui-ink);
     font-feature-settings: "cv11", "ss01", "ss03";
-    text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
   }
-  ::selection {
-    background-color: hsl(var(--primary) / 0.15);
-    color: hsl(var(--foreground));
-  }
-  /* Hide native number spinners */
-  input[type="number"]::-webkit-outer-spin-button,
-  input[type="number"]::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-  input[type="number"] {
-    -moz-appearance: textfield;
-  }
-}
-
-@layer base {
-  /* Force a light palette inside this scope, regardless of any ancestor
-     `.dark` class. Used on public form pages so the form creator's chosen
-     theme is preserved for every visitor. */
-  .light-scope {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 4%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 4%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 4%;
-    --primary: 240 65% 56%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 240 5% 96.5%;
-    --secondary-foreground: 240 10% 14%;
-    --muted: 240 5% 96.5%;
-    --muted-foreground: 240 5% 45%;
-    --accent: 240 5% 96%;
-    --accent-foreground: 240 10% 14%;
-    --subtle: 240 5% 98%;
-    --subtle-foreground: 240 5% 32%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-    --success: 152 60% 36%;
-    --warning: 32 95% 50%;
-    --border: 240 6% 91%;
-    --input: 240 6% 91%;
-    --ring: 240 65% 56%;
-    color-scheme: light;
-  }
-}
-
-@layer utilities {
-  .scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: hsl(var(--border)) transparent;
-  }
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  .scrollbar-thin::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--border));
-    border-radius: 9999px;
-    border: 2px solid transparent;
-    background-clip: padding-box;
-  }
-  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--muted-foreground) / 0.4);
-    background-clip: padding-box;
-  }
-
-  /* Subtle elevation tokens */
-  .shadow-elevation-1 {
-    box-shadow: 0 1px 2px 0 hsl(240 10% 4% / 0.04),
-      0 0 0 1px hsl(240 6% 91% / 0.6);
-  }
-  .shadow-elevation-2 {
-    box-shadow:
-      0 1px 2px 0 hsl(240 10% 4% / 0.04),
-      0 4px 8px -2px hsl(240 10% 4% / 0.06),
-      0 0 0 1px hsl(240 6% 91% / 0.5);
-  }
-
-  .text-balance {
+  h1,
+  h2,
+  h3 {
     text-wrap: balance;
   }
-  .text-pretty {
-    text-wrap: pretty;
+  ::selection {
+    background-color: color-mix(in oklab, var(--ui-primary) 22%, transparent);
   }
+
+  /* Fields are typed into, and the kit's calendar replaces the browser's own pop-ups. */
+  input[type="number"] {
+    appearance: textfield;
+  }
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+  input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}
+
+/* The centered column of the landing page. */
+@utility wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 80rem;
+  padding-inline: 1.25rem;
+  @media (width >= 40rem) {
+    padding-inline: 2rem;
+  }
+}
+
+/* The app's own headings. */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* Text you edit in place: it looks like text until it is focused. */
+@utility bare {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  resize: none;
+  background: none;
+  outline: none;
+  &::placeholder {
+    color: var(--ui-muted);
+    opacity: 0.75;
+  }
+}
+
+/* ---- The print shop ---- */
+
+:root {
+  --shop-wall: #0d2474;
+  --shop-board: #0b1f63;
+  --shop-case: #0b1f63;
+  --shop-table: #081747;
+  --shop-drawer: #122c86;
+  --shop-bed: #cdd5ee;
+  --shop-paper: #fffdf9;
+}
+:root[data-mode="dark"] {
+  --shop-wall: #0a1a52;
+  --shop-board: #081543;
+  --shop-case: #0b1a4d;
+  --shop-table: #060e2b;
+  --shop-drawer: #0f2263;
+  --shop-bed: #141d3d;
+  --shop-paper: #ece8de;
+}
+:root[data-theme="royal"] {
+  --ui-page: light-dark(#e9ebf5, #0a0d18);
+  --ui-surface: light-dark(#ffffff, #121727);
+  --ui-raised: light-dark(#ffffff, #1b2136);
+  --ui-primary: light-dark(#1d3fb5, #3966da);
+}
+.modal-title,
+.card-title,
+.drawer-title,
+.empty-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.modal-title,
+.empty-title {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+.card-title {
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+/* Deep blue ground: the wall, the type case, the press. Use it with data-mode="dark". */
+.shop {
+  --ui-page: var(--shop-wall);
+  --ui-surface: var(--shop-drawer);
+  --ui-raised: #1b379c;
+  --ui-ink: #fffdf9;
+  --ui-muted: #b9c4ee;
+  --ui-line: #ffffff24;
+  --ui-edge: #ffffff33;
+  --ui-hover: #ffffff17;
+  --ui-primary: #fffdf9;
+  --ui-primary-deep: #fffdf9;
+  --ui-primary-content: #0d2474;
+  --ui-primary-text: #dcb977;
+  color: var(--ui-ink);
+}
+
+/* An ordinary light area inside deep blue, and paper. */
+.desk,
+.paper {
+  --ui-line: #00000017;
+  --ui-edge: #0000002b;
+  --ui-hover: #0000000d;
+  color: var(--ui-ink);
+}
+.desk {
+  background: #e9ebf5;
+}
+
+/* A printed sheet. Paper stays paper after dark: use it with data-theme="royal" data-mode="light". */
+.paper {
+  --ui-surface: var(--shop-paper);
+  --ui-raised: #ffffff;
+  --ui-page: #f4f1e8;
+  --ui-muted: #5b5d66;
+  background: var(--shop-paper);
+}
+.paper-shadow {
+  box-shadow: 0 1px 2px #0003, 0 18px 30px -14px #0008;
+}
+
+.wall-boards {
+  background: repeating-linear-gradient(
+      90deg,
+      var(--shop-board) 0 2px,
+      transparent 2px 6.5rem
+    )
+    var(--shop-wall);
+}
+
+/* Rows of sheets on a rope. The rope sags, and each sheet hangs where the rope is. */
+.rope {
+  --cols: 2;
+  --row: 18.5rem;
+  --sag: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-rows: var(--row);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 5 Q50 13.1 100 5' fill='none' stroke='%23c9a363' stroke-width='2.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
+    0 0 / 100% var(--row);
+  & > li {
+    --y: calc(var(--row) * 0.05 + var(--sag) * 4 * var(--x) * (1 - var(--x)));
+    position: relative;
+    padding-top: var(--y);
+    min-width: 0;
+  }
+  & > li:nth-child(2n + 1) { --x: 0.25; }
+  & > li:nth-child(2n) { --x: 0.75; }
+  @media (width >= 48rem) {
+    --cols: 3;
+    --row: 20.5rem;
+    --sag: 0.83rem;
+    & > li:nth-child(3n + 1) { --x: 0.167; }
+    & > li:nth-child(3n + 2) { --x: 0.5; }
+    & > li:nth-child(3n) { --x: 0.833; }
+  }
+  @media (width >= 64rem) {
+    --cols: 4;
+    & > li:nth-child(4n + 1) { --x: 0.125; }
+    & > li:nth-child(4n + 2) { --x: 0.375; }
+    & > li:nth-child(4n + 3) { --x: 0.625; }
+    & > li:nth-child(4n) { --x: 0.875; }
+  }
+  @media (width >= 96rem) {
+    --cols: 5;
+    & > li:nth-child(5n + 1) { --x: 0.1; }
+    & > li:nth-child(5n + 2) { --x: 0.3; }
+    & > li:nth-child(5n + 3) { --x: 0.5; }
+    & > li:nth-child(5n + 4) { --x: 0.7; }
+    & > li:nth-child(5n) { --x: 0.9; }
+  }
+}
+
+/* Swings a little under the pointer. */
+.hanging {
+  --tilt: -1.3deg;
+  transform-origin: 50% 0;
+  rotate: var(--tilt);
+  transition: rotate 0.5s var(--ui-spring);
+  li:nth-child(4n + 2) > & { --tilt: 0.9deg; }
+  li:nth-child(4n + 3) > & { --tilt: -0.6deg; }
+  li:nth-child(4n) > & { --tilt: 1.4deg; }
+  &:hover,
+  &:focus-within { rotate: calc(var(--tilt) * -0.6); }
+}
+.peg {
+  position: absolute;
+  left: 50%;
+  z-index: 2;
+  width: 0.8rem;
+  height: 2rem;
+  translate: -50% -50%;
+  border-radius: 0.15rem;
+  background: linear-gradient(90deg, #a98346 46%, #7d5e2c 46% 56%, transparent 56%) 50% 60% / 0.2rem 60% no-repeat,
+    linear-gradient(90deg, #e9cd94, #c9a363);
+  box-shadow: 0 2px 3px #0005;
+  pointer-events: none;
+}
+
+/* A piece of brass type. It goes down when pressed. */
+.brass {
+  color: #3b2a0d;
+  background: linear-gradient(#e6c98f, #cda765);
+  border-radius: 0.3rem;
+  box-shadow: inset 0 1px 0 #fff6, 0 4px 0 #a98346, 0 6px 8px #0004;
+  cursor: grab;
+  transition: translate 0.12s, box-shadow 0.12s, filter 0.12s;
+  &:hover { filter: brightness(1.06); }
+  &:active {
+    translate: 0 3px;
+    box-shadow: inset 0 1px 0 #fff6, 0 1px 0 #a98346, 0 2px 3px #0004;
+  }
+  &:focus-visible {
+    outline: 2px solid #fffdf9;
+    outline-offset: 3px;
+  }
+}
+
+/* One sheet of the pile is lifted off to the side, or put back. */
+@keyframes sheet-off {
+  to {
+    translate: -115% -4%;
+    rotate: -9deg;
+    opacity: 0;
+  }
+}
+.sheet-off { animation: sheet-off 0.36s ease-in both; }
+.sheet-on { animation: sheet-off 0.36s ease-in reverse both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hanging,
+  .brass { transition: none; }
+  .sheet-off,
+  .sheet-on { animation-duration: 1ms; }
 }

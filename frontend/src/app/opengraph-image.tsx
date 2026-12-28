@@ -17,8 +17,9 @@ export default function OpenGraphImage() {
           flexDirection: "column",
           justifyContent: "center",
           padding: 72,
-          background: "linear-gradient(135deg, #0f0f14 0%, #1a1a2e 50%, #16162a 100%)",
-          color: "#fafafa",
+          background: "#0d2474",
+          borderBottom: "14px solid #c9a363",
+          color: "#fffdf9",
           fontFamily: "system-ui, sans-serif",
         }}
       >
@@ -41,7 +42,7 @@ export default function OpenGraphImage() {
         <div style={{ fontSize: 56, fontWeight: 700, lineHeight: 1.1, maxWidth: 900, letterSpacing: "-0.03em" }}>
           {siteConfig.tagline}
         </div>
-        <div style={{ marginTop: 28, fontSize: 28, color: "#a1a1aa", maxWidth: 820, lineHeight: 1.4 }}>
+        <div style={{ marginTop: 28, fontSize: 28, color: "#b9c4ee", maxWidth: 820, lineHeight: 1.4 }}>
           Dynamic forms with conditional logic, multi-step flows, and real-time analytics.
         </div>
       </div>

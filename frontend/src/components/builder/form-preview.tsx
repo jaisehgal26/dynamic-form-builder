@@ -20,16 +20,14 @@ export function FormPreview({
   const stepCount = groupFieldsByStep(fields).size;
 
   return (
-    <div className="flex h-full flex-col bg-muted/30">
-      <div className="flex items-center justify-between border-b border-border/60 bg-background/60 px-4 py-2 text-xs text-muted-foreground backdrop-blur">
-        <span className="font-medium uppercase tracking-wider text-muted-foreground/70">
-          Preview
-        </span>
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between border-b border-line px-4 py-2 text-sm text-muted sm:px-6">
+        <span className="font-medium text-ink">Preview</span>
         <span className="tabular-nums">
           {stepCount} step{stepCount === 1 ? "" : "s"} · {fields.length} fields
         </span>
       </div>
-      <div className="flex-1 overflow-auto scrollbar-thin">
+      <div className="flex-1 overflow-auto">
         <div className="mx-auto max-w-2xl px-4 py-6">
           <PublicFormRenderer
             preview

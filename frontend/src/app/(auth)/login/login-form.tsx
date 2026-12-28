@@ -2,17 +2,14 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { toast } from "@/lib/toast";
 
 export default function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/dashboard";
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
@@ -29,7 +26,8 @@ export default function LoginForm() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to log in");
       toast.success("Welcome back!");
-      router.push(redirect);
+      const params = new URLSearchParams(window.location.search);
+      router.push(params.get("redirect") || "/dashboard");
       router.refresh();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to log in");
@@ -39,11 +37,9 @@ export default function LoginForm() {
   };
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+    <form onSubmit={onSubmit} className="grid gap-4">
+      <Field label="Email">
         <Input
-          id="email"
           type="email"
           autoComplete="email"
           required
@@ -51,25 +47,27 @@ export default function LoginForm() {
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@company.com"
         />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
+      </Field>
+      <Field label="Password">
         <Input
-          id="password"
           type="password"
           autoComplete="current-password"
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-      </div>
-      <Button type="submit" className="w-full" disabled={loading}>
-        {loading && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+      </Field>
+      <Button
+        type="submit"
+        variant="primary"
+        className="mt-2"
+        loading={loading}
+      >
         Log in
       </Button>
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="mt-2 text-center text-sm text-muted">
         Don&apos;t have an account?{" "}
-        <Link href="/signup" className="text-foreground underline-offset-4 hover:underline">
+        <Link href="/signup" className="link">
           Sign up
         </Link>
       </p>

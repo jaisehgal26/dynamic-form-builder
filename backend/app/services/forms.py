@@ -78,7 +78,8 @@ def load_form_by_slug(db: Session, slug: str) -> Form | None:
     return db.query(Form).filter(Form.slug == slug).first()
 
 
-def resolve_public_form(db: Session, slug: str) -> dict[str, Any]:
+def resolve_public_form(db: Session, slug: str, unlocked: bool = False) -> dict[str, Any]:
+    """`unlocked` means the visitor has already given this form's password."""
     form = load_form_by_slug(db, slug)
     if not form or form.status != "published":
         return {"state": "not_found"}
@@ -108,7 +109,7 @@ def resolve_public_form(db: Session, slug: str) -> dict[str, Any]:
         "collectEmail": bool(form.collect_email),
     }
 
-    if form.password_hash:
+    if form.password_hash and not unlocked:
         return {
             "state": "password_required",
             "form": {**base_payload, "fields": []},

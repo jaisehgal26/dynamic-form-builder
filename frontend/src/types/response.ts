@@ -39,6 +39,7 @@ export interface QuestionAnalytics {
   emptyCount: number;
   choiceDistribution?: { label: string; count: number }[];
   ratingAverage?: number;
+  ratingMax?: number;
   npsScore?: number;
   npsBreakdown?: {
     promoters: number;

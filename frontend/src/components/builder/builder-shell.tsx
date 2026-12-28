@@ -1,47 +1,30 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { Download, ExternalLink, Upload } from "lucide-react";
 import {
-  Download,
-  ExternalLink,
-  Loader2,
-  Plus,
-  Upload,
-} from "lucide-react";
-import { toast } from "sonner";
-import { useBuilderStore } from "@/stores/use-builder-store";
+  BuilderStart,
+  useBuilderStore,
+  type BuilderData,
+} from "@/stores/use-builder-store";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { Button, buttonClass } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
-import { FieldPalette } from "./field-palette";
-import { BuilderQuestionsWorkspace } from "./builder-questions-workspace";
+import { Input, Textarea } from "@/components/ui/input";
+import { Modal, ModalActions } from "@/components/ui/modal";
+import { VIEWS, findView, type View } from "@/lib/form-views";
+import { markSeen, meetForms, readSeen, countNew } from "@/lib/seen-answers";
+import { toast } from "@/lib/toast";
+import { AnswersPanel } from "@/components/answers/answers-panel";
+import { AnalyticsPanel } from "@/components/analytics/analytics-panel";
+import { BuilderHeader } from "./builder-header";
 import { FormPreview } from "./form-preview";
+import { Press } from "./press";
+import { RulesRoute } from "./rules-route";
+import { SettingTable } from "./setting-table";
 import { SettingsPanel } from "./settings-panel";
-import {
-  BuilderHeader,
-  type BuilderOverlay,
-  type BuilderTab,
-} from "./builder-header";
-import { BuilderResponsesPanel } from "./builder-responses-panel";
-import { BuilderAnalyticsPanel } from "./builder-analytics-panel";
 import type {
   FormFieldDef,
   FormSettings,
@@ -54,6 +37,9 @@ interface BuilderShellProps {
   description: string;
   slug: string;
   status: "draft" | "published" | "archived";
+  /** When the server last saved the form, and how many answers it has. */
+  updatedAt: number;
+  responseCount: number;
   initialFields: FormFieldDef[];
   initialSettings: FormSettings;
   initialTheme: FormTheme;
@@ -65,8 +51,42 @@ interface BuilderShellProps {
   };
 }
 
+/** One form: setting it, its rules, its answers, its numbers and its settings. */
 export function BuilderShell(props: BuilderShellProps) {
+  const data = React.useMemo<BuilderData>(
+    () => ({
+      formId: props.formId,
+      title: props.title,
+      description: props.description,
+      status: props.status,
+      slug: props.slug,
+      fields: props.initialFields,
+      settings: props.initialSettings,
+      theme: props.initialTheme,
+      access: props.initialAccess,
+    }),
+    [
+      props.formId,
+      props.title,
+      props.description,
+      props.status,
+      props.slug,
+      props.initialFields,
+      props.initialSettings,
+      props.initialTheme,
+      props.initialAccess,
+    ],
+  );
+  return (
+    <BuilderStart data={data}>
+      <BuilderParts {...props} data={data} />
+    </BuilderStart>
+  );
+}
+
+function BuilderParts({ data, ...props }: BuilderShellProps & { data: BuilderData }) {
   const router = useRouter();
+  const view = findView(usePathname().split("/").pop()) ?? "set";
   const init = useBuilderStore((s) => s.init);
   const fields = useBuilderStore((s) => s.fields);
   const title = useBuilderStore((s) => s.title);
@@ -98,45 +118,42 @@ export function BuilderShell(props: BuilderShellProps) {
   const [shareOpen, setShareOpen] = React.useState(false);
   const [embedOpen, setEmbedOpen] = React.useState(false);
   const [schemaOpen, setSchemaOpen] = React.useState(false);
-  const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
-  const [tab, setTab] = React.useState<BuilderTab>("questions");
-  const [overlay, setOverlay] = React.useState<BuilderOverlay>(null);
+  const [trying, setTrying] = React.useState(false);
+  const [answerCount, setAnswerCount] = React.useState(props.responseCount);
+  const [newAnswers, setNewAnswers] = React.useState(0);
+
+  // The parts share this component, so nothing is lost or loaded again between them.
+  const setView = (next: View) =>
+    window.history.pushState(null, "", `/dashboard/forms/${props.formId}/${VIEWS[next]}`);
 
   React.useEffect(() => {
-    init({
-      formId: props.formId,
-      title: props.title,
-      description: props.description,
-      status: props.status,
-      slug: props.slug,
-      fields: props.initialFields,
-      settings: props.initialSettings,
-      theme: props.initialTheme,
-      access: {
-        hasPassword: props.initialAccess.hasPassword,
-        expiresAt: props.initialAccess.expiresAt,
-        responseLimit: props.initialAccess.responseLimit,
-        collectEmail: props.initialAccess.collectEmail,
-        password: null,
-        clearPassword: false,
-      },
-    });
-  }, [
-    init,
-    props.formId,
-    props.title,
-    props.description,
-    props.status,
-    props.slug,
-    props.initialFields,
-    props.initialSettings,
-    props.initialTheme,
-    props.initialAccess.hasPassword,
-    props.initialAccess.expiresAt,
-    props.initialAccess.responseLimit,
-    props.initialAccess.collectEmail,
-  ]);
+    meetForms([{ id: props.formId, responseCount: props.responseCount }]);
+  }, [props.formId, props.responseCount]);
+
+  // Opening the answers is what makes them no longer new.
+  const onAnswersCounted = React.useCallback(
+    (total: number, opened?: boolean) => {
+      if (opened) setNewAnswers(countNew(readSeen(), props.formId, total));
+      setAnswerCount(total);
+      markSeen(props.formId, total);
+    },
+    [props.formId],
+  );
+
+  // Before the first paint, so the form that was open before is never shown.
+  React.useLayoutEffect(() => {
+    // Going back can bring an older copy of the page. What this tab saved, or is
+    // still saving, is newer and must not be replaced by it.
+    const now = useBuilderStore.getState();
+    if (
+      now.formId === props.formId &&
+      (now.isDirty || (now.lastSavedAt ?? 0) >= props.updatedAt)
+    ) {
+      return;
+    }
+    init(data);
+  }, [init, data, props.formId, props.updatedAt]);
 
   const snapshot = React.useMemo(
     () => ({ title, description, fields, settings, theme, access }),
@@ -212,6 +229,15 @@ export function BuilderShell(props: BuilderShellProps) {
     saveRef.current(debouncedSnapshot);
   }, [debouncedSnapshot, isDirty]);
 
+  // Leaving right after a change must not lose it.
+  React.useEffect(
+    () => () => {
+      const last = useBuilderStore.getState();
+      if (last.isDirty && last.formId === props.formId) void saveRef.current(last);
+    },
+    [props.formId],
+  );
+
   useKeyboardShortcuts([
     { key: "z", meta: true, handler: () => undo() },
     { key: "z", meta: true, shift: true, handler: () => redo() },
@@ -227,21 +253,21 @@ export function BuilderShell(props: BuilderShellProps) {
     {
       key: "Backspace",
       handler: () => {
-        if (selectedFieldId) deleteField(selectedFieldId);
+        if (view === "set" && selectedFieldId) deleteField(selectedFieldId);
       },
     },
     {
       key: "Delete",
       handler: () => {
-        if (selectedFieldId) deleteField(selectedFieldId);
+        if (view === "set" && selectedFieldId) deleteField(selectedFieldId);
       },
     },
     {
       key: "Escape",
       allowInInput: true,
       handler: () => {
-        if (overlay) {
-          setOverlay(null);
+        if (trying) {
+          setTrying(false);
           return;
         }
         if (
@@ -301,21 +327,18 @@ export function BuilderShell(props: BuilderShellProps) {
   }, []);
   const publicUrl = origin ? `${origin}/f/${slug}` : `/f/${slug}`;
 
-  const showQuestionsChrome = tab === "questions" && overlay === null;
-
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
+    <div className="flex h-dvh min-h-0 flex-col">
       <BuilderHeader
         title={title}
         onTitleChange={setTitle}
-        status={status}
-        tab={tab}
-        onTabChange={setTab}
-        overlay={overlay}
-        onOverlayChange={setOverlay}
-        autosaveStatus={autosaveStatus}
-        lastSavedAt={lastSavedAt}
-        isDirty={isDirty}
+        published={status === "published"}
+        view={view}
+        onViewChange={setView}
+        answerCount={answerCount}
+        trying={trying}
+        onTryingChange={setTrying}
+        autosave={{ status: autosaveStatus, lastSavedAt, isDirty }}
         canUndo={past.length > 0}
         canRedo={future.length > 0}
         onUndo={undo}
@@ -323,75 +346,45 @@ export function BuilderShell(props: BuilderShellProps) {
         onShare={() => setShareOpen(true)}
         onEmbed={() => setEmbedOpen(true)}
         onSchema={() => setSchemaOpen(true)}
-        publishing={publishing}
         onPublish={handlePublish}
         onUnpublish={handleUnpublish}
       />
 
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        {overlay === "preview" && (
-          <div className="absolute inset-0 overflow-hidden">
-            <FormPreview />
+      <main className="min-h-0 flex-1">
+        {trying ? (
+          <FormPreview />
+        ) : view === "set" ? (
+          <SettingTable
+            className="h-full px-3 pb-3 sm:px-5 sm:pb-5"
+            press={
+              <Press
+                published={status === "published"}
+                busy={publishing}
+                onPublish={handlePublish}
+                onUnpublish={handleUnpublish}
+                onShare={() => setShareOpen(true)}
+                url={publicUrl}
+              />
+            }
+          />
+        ) : view === "rules" ? (
+          <div className="h-full px-3 pb-3 sm:px-5 sm:pb-5">
+            <RulesRoute />
+          </div>
+        ) : (
+          <div className="h-full overflow-y-auto px-3 pt-1 pb-8 sm:px-5">
+            {view === "answers" && (
+              <AnswersPanel
+                formId={props.formId}
+                newCount={newAnswers}
+                onCounted={onAnswersCounted}
+              />
+            )}
+            {view === "numbers" && <AnalyticsPanel formId={props.formId} />}
+            {view === "settings" && <SettingsPanel />}
           </div>
         )}
-
-        {overlay === "analytics" && (
-          <div className="absolute inset-0 overflow-y-auto bg-muted/20 scrollbar-thin">
-            <BuilderAnalyticsPanel formId={props.formId} active />
-          </div>
-        )}
-
-        {overlay === null && tab === "questions" && (
-          <div className="absolute inset-0 overflow-y-auto bg-[#f0ebf8] scrollbar-thin dark:bg-muted/15">
-            <BuilderQuestionsWorkspace />
-          </div>
-        )}
-
-        {overlay === null && tab === "responses" && (
-          <div className="absolute inset-0 overflow-y-auto bg-background scrollbar-thin">
-            <BuilderResponsesPanel formId={props.formId} active />
-          </div>
-        )}
-
-        {overlay === null && tab === "settings" && (
-          <div className="absolute inset-0 overflow-y-auto bg-muted/30 px-4 py-6 scrollbar-thin sm:px-6 sm:py-8">
-            <SettingsPanel />
-          </div>
-        )}
-      </div>
-
-      {showQuestionsChrome && (
-        <Sheet open={paletteOpen} onOpenChange={setPaletteOpen}>
-          <SheetTrigger asChild>
-            <Button
-              size="lg"
-              className="fixed bottom-5 right-5 z-20 h-12 rounded-full px-5 shadow-lg lg:hidden"
-              aria-label="Add field"
-            >
-              <Plus className="h-4 w-4" />
-              Add question
-            </Button>
-          </SheetTrigger>
-          <SheetContent
-            side="left"
-            className="w-72 overflow-y-auto bg-subtle/95 p-0 scrollbar-thin"
-          >
-            <SheetHeader>
-              <SheetTitle>Add field</SheetTitle>
-            </SheetHeader>
-            <div
-              className="px-3 pb-6"
-              onClick={(e) => {
-                if ((e.target as HTMLElement).closest("button")) {
-                  setTimeout(() => setPaletteOpen(false), 80);
-                }
-              }}
-            >
-              <FieldPalette />
-            </div>
-          </SheetContent>
-        </Sheet>
-      )}
+      </main>
 
       <ShareDialog
         open={shareOpen}
@@ -432,34 +425,37 @@ function ShareDialog({
   published: boolean;
 }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Share your form</DialogTitle>
-          <DialogDescription>
-            {published
-              ? "Anyone with this link can view and submit your form."
-              : "Publish your form to get a shareable link."}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex items-center gap-2">
-          <Input
-            value={url}
-            readOnly
-            className="h-10 min-w-0 flex-1 font-mono text-xs"
-          />
-          <CopyButton value={url} size="icon" />
-        </div>
-        {published && (
-          <Button asChild variant="outline" className="w-full">
-            <a href={url} target="_blank" rel="noreferrer noopener">
-              <ExternalLink className="h-3.5 w-3.5" />
-              Open form in new tab
-            </a>
-          </Button>
-        )}
-      </DialogContent>
-    </Dialog>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Share your form"
+      description={
+        published
+          ? "Anyone with this link can view and submit your form."
+          : "Publish your form to get a shareable link."
+      }
+    >
+      <div className="flex items-center gap-2">
+        <Input
+          value={url}
+          readOnly
+          aria-label="Form link"
+          className="min-w-0 flex-1"
+        />
+        <CopyButton value={url} />
+      </div>
+      {published && (
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className={buttonClass({ variant: "primary" })}
+        >
+          <ExternalLink />
+          Open form in new tab
+        </a>
+      )}
+    </Modal>
   );
 }
 
@@ -474,31 +470,29 @@ function EmbedDialog({
 }) {
   const snippet = `<iframe src="${url}" width="100%" height="700" frameborder="0" style="border:0; max-width: 720px;"></iframe>`;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Embed this form</DialogTitle>
-          <DialogDescription>
-            Copy and paste this snippet into your website.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex items-start gap-2">
-          <Textarea
-            value={snippet}
-            readOnly
-            rows={3}
-            className="min-w-0 flex-1 font-mono text-xs leading-relaxed"
-          />
-          <CopyButton value={snippet} size="icon" />
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Tip: For dynamic prefill, append query params to the iframe src — e.g.{" "}
-          <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
-            ?name=Jai&utm_source=blog
-          </code>
-        </p>
-      </DialogContent>
-    </Dialog>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Embed this form"
+      description="Copy and paste this snippet into your website."
+    >
+      <div className="flex items-start gap-2">
+        <Textarea
+          value={snippet}
+          readOnly
+          rows={4}
+          aria-label="Embed code"
+          className="min-w-0 flex-1 font-mono text-sm"
+        />
+        <CopyButton value={snippet} />
+      </div>
+      <p className="text-sm text-muted">
+        Tip: For dynamic prefill, append query params to the iframe src, e.g.{" "}
+        <code className="rounded-md bg-hover px-1.5 py-0.5 font-mono text-ink">
+          ?name=Jai&utm_source=blog
+        </code>
+      </p>
+    </Modal>
   );
 }
 
@@ -558,31 +552,31 @@ function SchemaDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Schema</DialogTitle>
-          <DialogDescription>
-            Export your form as JSON, or paste a schema to import.
-          </DialogDescription>
-        </DialogHeader>
-        <Textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          rows={14}
-          className="max-h-[55vh] font-mono text-xs leading-relaxed"
-        />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="outline" onClick={handleDownload}>
-            <Download className="h-3.5 w-3.5" />
-            Download
-          </Button>
-          <Button onClick={handleImport}>
-            <Upload className="h-3.5 w-3.5" />
-            Import
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      size="lg"
+      title="Schema"
+      description="Export your form as JSON, or paste a schema to import."
+    >
+      <Textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={14}
+        aria-label="Form schema"
+        spellCheck={false}
+        className="max-h-[55dvh] font-mono text-sm"
+      />
+      <ModalActions>
+        <Button onClick={handleDownload}>
+          <Download />
+          Download
+        </Button>
+        <Button variant="primary" onClick={handleImport}>
+          <Upload />
+          Import
+        </Button>
+      </ModalActions>
+    </Modal>
   );
 }

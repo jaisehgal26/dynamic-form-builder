@@ -1,6 +1,7 @@
 "use client";
 
-import { create } from "zustand";
+import * as React from "react";
+import { createStore } from "zustand";
 import type {
   FieldType,
   FormFieldDef,
@@ -9,7 +10,7 @@ import type {
 } from "@/types/form";
 import { DEFAULT_SETTINGS, DEFAULT_THEME } from "@/types/form";
 import { HISTORY_LIMIT } from "@/lib/builder-limits";
-import { createDefaultField } from "@/lib/form-helpers";
+import { arrangeFields, createDefaultField } from "@/lib/form-helpers";
 
 export type AutosaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -43,6 +44,19 @@ interface Snapshot {
   access: AccessSettings;
 }
 
+/** A saved form, as the builder opens it. */
+export interface BuilderData {
+  formId: string;
+  title: string;
+  description: string;
+  status: "draft" | "published" | "archived";
+  slug: string;
+  fields: FormFieldDef[];
+  settings: FormSettings;
+  theme: FormTheme;
+  access?: Partial<AccessSettings>;
+}
+
 interface BuilderState {
   formId: string | null;
   title: string;
@@ -62,22 +76,13 @@ interface BuilderState {
   past: Snapshot[];
   future: Snapshot[];
 
-  init: (data: {
-    formId: string;
-    title: string;
-    description: string;
-    status: "draft" | "published" | "archived";
-    slug: string;
-    fields: FormFieldDef[];
-    settings: FormSettings;
-    theme: FormTheme;
-    access?: Partial<AccessSettings>;
-  }) => void;
+  init: (data: BuilderData) => void;
   setTitle: (title: string) => void;
   setDescription: (description: string) => void;
   setStatus: (status: "draft" | "published" | "archived") => void;
   selectField: (fieldId: string | null) => void;
-  addField: (type: FieldType, step?: number) => string;
+  /** Adds it at `index`, or at the end. */
+  addField: (type: FieldType, index?: number) => string;
   updateField: (fieldId: string, patch: Partial<FormFieldDef>) => void;
   duplicateField: (fieldId: string) => void;
   deleteField: (fieldId: string) => void;
@@ -166,7 +171,7 @@ function withHistory(
   };
 }
 
-export const useBuilderStore = create<BuilderState>((set, get) => ({
+const store = createStore<BuilderState>((set, get) => ({
   formId: null,
   title: "",
   description: "",
@@ -214,18 +219,18 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
 
   selectField: (fieldId) => set({ selectedFieldId: fieldId }),
 
-  addField: (type, step) => {
+  addField: (type, index = get().fields.length) => {
     const state = get();
-    const targetStep = step ?? Math.max(1, ...state.fields.map((f) => f.step));
-    const newField = createDefaultField(
-      type,
-      state.fields.length,
-      targetStep,
-    );
+    const above = state.fields[index - 1] ?? state.fields[index];
+    const newField = createDefaultField(type, index, above?.step ?? 1);
     set(
       withHistory(state, {
-        fields: reposition([...state.fields, newField]),
+        fields: arrangeFields(state.fields.toSpliced(index, 0, newField)),
         selectedFieldId: newField.id,
+        // A new page means nothing while the form shows everything at once.
+        ...(type === "page_break" && {
+          settings: { ...state.settings, multiStep: true },
+        }),
       }),
     );
     return newField.id;
@@ -258,7 +263,7 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
     next.splice(idx + 1, 0, copy);
     set(
       withHistory(state, {
-        fields: reposition(next),
+        fields: arrangeFields(next),
         selectedFieldId: copy.id,
       }),
     );
@@ -268,7 +273,7 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
     set((state) => {
       const next = state.fields.filter((f) => f.id !== fieldId);
       return withHistory(state, {
-        fields: reposition(next),
+        fields: arrangeFields(next),
         selectedFieldId:
           state.selectedFieldId === fieldId ? null : state.selectedFieldId,
       });
@@ -282,7 +287,7 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
         .filter((f): f is FormFieldDef => !!f);
       const remaining = state.fields.filter((f) => !orderedIds.includes(f.id));
       return withHistory(state, {
-        fields: reposition([...next, ...remaining]),
+        fields: arrangeFields([...next, ...remaining]),
       });
     }),
 
@@ -400,3 +405,35 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
   canUndo: () => get().past.length > 0,
   canRedo: () => get().future.length > 0,
 }));
+
+const FirstState = React.createContext<BuilderState>(store.getInitialState());
+
+/**
+ * Gives the form to the page the server sends, so the builder arrives filled in.
+ * The store itself is shared, and only holds a form in the browser, after `init`.
+ */
+export function BuilderStart({
+  data,
+  children,
+}: {
+  data: BuilderData;
+  children: React.ReactNode;
+}) {
+  const [first] = React.useState<BuilderState>(() => ({
+    ...store.getInitialState(),
+    ...data,
+    access: { ...DEFAULT_ACCESS, ...data.access },
+  }));
+  return React.createElement(FirstState.Provider, { value: first }, children);
+}
+
+function useStore<T>(selector: (state: BuilderState) => T): T {
+  const first = React.useContext(FirstState);
+  return React.useSyncExternalStore(
+    store.subscribe,
+    () => selector(store.getState()),
+    () => selector(first),
+  );
+}
+
+export const useBuilderStore = Object.assign(useStore, store);
