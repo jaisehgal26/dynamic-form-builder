@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LogOut, MonitorDown } from "lucide-react";
 import { ThemeTabs } from "@/components/theme/theme-toggle";
 import { Dropdown, MenuDivider, MenuItem } from "@/components/ui/dropdown";
+import { useInstall } from "@/lib/pwa";
 import { toast } from "@/lib/toast";
 import { useUser } from "./user-context";
 
@@ -18,6 +19,7 @@ function getInitials(name: string) {
 export function AccountMenu() {
   const user = useUser();
   const router = useRouter();
+  const install = useInstall();
 
   const onLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -44,6 +46,11 @@ export function AccountMenu() {
         <ThemeTabs className="w-full" />
       </li>
       <MenuDivider />
+      {install && (
+        <MenuItem icon={MonitorDown} onClick={install}>
+          Install FormForge
+        </MenuItem>
+      )}
       <MenuItem icon={LogOut} onClick={onLogout}>
         Sign out
       </MenuItem>

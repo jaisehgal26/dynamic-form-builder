@@ -92,6 +92,7 @@ export const rootMetadata: Metadata = {
       { url: "/brand/logo-mark.svg", type: "image/svg+xml" },
       { url: "/icon.svg", type: "image/svg+xml" },
     ],
+    apple: [{ url: "/apple-icon", type: "image/png", sizes: "180x180" }],
   },
 };
 

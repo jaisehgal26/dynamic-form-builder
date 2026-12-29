@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bodoni_Moda, Inter } from "next/font/google";
+import { Pwa } from "@/components/layout/pwa";
 import { KitBehavior } from "@/components/ui/kit-behavior";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { themeScript } from "@/lib/theme-script";
@@ -19,7 +20,12 @@ const bodoni = Bodoni_Moda({
   display: "swap",
 });
 
-export const metadata: Metadata = rootMetadata;
+export const metadata: Metadata = {
+  ...rootMetadata,
+  appleWebApp: { capable: true, title: "FormForge", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = { themeColor: "#0d2474" };
 
 export default function RootLayout({
   children,
@@ -42,6 +48,7 @@ export default function RootLayout({
       <body>
         <ThemeProvider>{children}</ThemeProvider>
         <KitBehavior />
+        <Pwa />
       </body>
     </html>
   );

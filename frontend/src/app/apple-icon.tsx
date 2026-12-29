@@ -15,6 +15,8 @@ export default function AppleIcon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
+          // iOS paints see-through corners black.
+          background: "#1d3fb5",
         }}
       >
         <LogoMarkGraphic />
